@@ -1,0 +1,7 @@
+Copyright (c) 2026 sifkgkgk. All rights reserved.
+
+このリポジトリで配っているプログラム(配布物)は、そのまま使うことだけを許可します。
+改造・再配布・逆アセンブル・難読化の解除などはできません。
+
+配布物の中に入っている、ほかの人が作った部品(Node.js・ライブラリなど)は、それぞれのライセンスに従います。
+一覧は THIRD_PARTY_NOTICES.md と、配布物の中の THIRD_PARTY_LICENSES にあります。
