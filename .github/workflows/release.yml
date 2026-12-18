@@ -40,11 +40,11 @@ jobs:
           echo "VERSION_NAME=${TAG#v}" >> "$GITHUB_ENV"
           mkdir -p dist
       - name: Windows
-        run: bash windows/build.sh dist/bds-bot-windows.zip
+        run: bash windows/build.sh "$GITHUB_WORKSPACE/dist/bds-bot-windows.zip"
       - name: Linux
-        run: bash linux/build.sh dist
+        run: bash linux/build.sh "$GITHUB_WORKSPACE/dist"
       - name: Termux
-        run: bash termux/build.sh dist
+        run: bash termux/build.sh "$GITHUB_WORKSPACE/dist"
       - uses: actions/upload-artifact@v4
         with:
           name: desktop
