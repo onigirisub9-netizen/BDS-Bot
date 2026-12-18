@@ -1,0 +1,32 @@
+# 試験: push・Pull Request のたびに npm test と自作サーバーの試験を動かす
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: npm test
+        run: npm test
+      - name: 自作サーバー(統合版の bot が入る)
+        run: npm run test:mcserver
+      - name: 自作サーバー(Java 版 26.3)
+        run: npm run test:java263
+      - name: 自作サーバー(動きの見張り)
+        run: npm run test:movement
