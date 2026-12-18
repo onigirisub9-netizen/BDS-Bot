@@ -589,6 +589,10 @@ async function handle(req, res, lan) {
   if (req.method === 'GET' && url.pathname === '/i18n.js') {
     return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'i18n.js'), 'utf8'), 'text/javascript; charset=utf-8')
   }
+  // 画面の大きさ・端末に合わせて並べ方を変える(iPhone・iPad・Mac・折りたたみ)
+  if (req.method === 'GET' && url.pathname === '/adaptive.js') {
+    return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'adaptive.js'), 'utf8'), 'text/javascript; charset=utf-8')
+  }
   if (req.method === 'GET' && url.pathname === '/chat') {
     return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'chat.html'), 'utf8'), 'text/html; charset=utf-8')
   }

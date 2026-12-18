@@ -1,4 +1,5 @@
-# iPad・iPhone 用の IPA(署名なし)を作る。できた IPA を ESign・Sideloadly で署名して入れる
+# iPhone・iPad・Mac(Apple シリコン)共通の IPA(署名なし)を1つ作る。画面は端末と大きさに合わせて自動で変わる
+# できた IPA を ESign・Sideloadly などで署名して入れる
 # Actions の画面の「Run workflow」か、ios/ などを変えて push すると動く。できた物は Artifacts の BDSBot-ipa
 name: iOS IPA
 # (新しく作ったブランチは、変えたファイルの絞り込み(paths)があると動かなかったので、ブランチだけで決める)
@@ -6,6 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ios-full]
+    tags: ['v*']
 permissions:
   contents: read
 jobs:

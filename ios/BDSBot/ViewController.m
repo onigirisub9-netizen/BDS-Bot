@@ -19,11 +19,17 @@ static NSString *const PANEL = @"http://127.0.0.1:8080/";
     WKWebViewConfiguration *config = [WKWebViewConfiguration new];
     config.allowsInlineMediaPlayback = YES;
     config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
+    // 管理画面に「どの端末か」を教える(画面の並べ方は adaptive.js が、画面の大きさで自動で変える)
+    WKUserScript *info = [[WKUserScript alloc] initWithSource:[self deviceScript] injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES];
+    [config.userContentController addUserScript:info];
     self.web = [[WKWebView alloc] initWithFrame:self.view.bounds configuration:config];
     self.web.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     self.web.navigationDelegate = self;
     self.web.UIDelegate = self;
     self.web.hidden = YES;
+    // 切り欠き・ホームバーの所まで使う(よける場所は画面の CSS の safe-area で決める)
+    self.web.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    self.web.allowsBackForwardNavigationGestures = YES;
     [self.view addSubview:self.web];
 
     self.status = [UILabel new];
@@ -34,6 +40,30 @@ static NSString *const PANEL = @"http://127.0.0.1:8080/";
     self.status.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self.view addSubview:self.status];
     [self load];
+}
+
+// iphone / ipad / mac(Apple シリコンの Mac で動かしたとき)/ fold(開いた折りたたみの iPhone)
+- (NSString *)deviceName {
+    if (@available(iOS 14.0, *)) {
+        if ([NSProcessInfo processInfo].isiOSAppOnMac || [NSProcessInfo processInfo].isMacCatalystApp) return @"mac";
+    }
+    UIUserInterfaceIdiom idiom = [UIDevice currentDevice].userInterfaceIdiom;
+    if (idiom == UIUserInterfaceIdiomPad) return @"ipad";
+    CGSize s = [UIScreen mainScreen].bounds.size;
+    if (idiom == UIUserInterfaceIdiomPhone && MIN(s.width, s.height) >= 600) return @"fold";
+    return @"iphone";
+}
+
+- (NSString *)deviceScript {
+    return [NSString stringWithFormat:@"window.BDS_NATIVE={platform:'ios',device:'%@'};if(window.BDS_applyLayout)window.BDS_applyLayout();", [self deviceName]];
+}
+
+// 向きを変えた・分割した・折りたたみを開いた・Mac でウインドウの大きさを変えた
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
+    [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
+    [coordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> c) {
+        [self.web evaluateJavaScript:[self deviceScript] completionHandler:nil];
+    }];
 }
 
 - (void)load {
