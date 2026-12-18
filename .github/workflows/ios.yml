@@ -7,7 +7,6 @@ on:
   workflow_dispatch:
   push:
     branches: [ios-full]
-    tags: ['v*']
 permissions:
   contents: read
 jobs:

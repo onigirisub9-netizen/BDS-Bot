@@ -187,7 +187,7 @@ function render() {
   $('stopBtn').hidden = !s.running
   const lines = []
   if (c.raknet) lines.push('「サーバー」タブで「サーバーを追加」: ' + (s.addresses.length ? s.addresses.map(a => '<span class="addr">' + esc(a) + '</span>').join(' / ') : 'この端末の IP') + ' ポート <span class="addr">' + esc(c.port) + '</span>(同じ端末なら 127.0.0.1)')
-  if (c.java) lines.push('Java 版 26.1 の「マルチプレイ」→「サーバーを追加」: ' + (s.addresses.length ? s.addresses.map(a => '<span class="addr">' + esc(a) + ':' + esc(c.javaPort) + '</span>').join(' / ') : 'この端末の IP:' + esc(c.javaPort)) + '(同じ端末なら localhost:' + esc(c.javaPort) + ')')
+  if (c.java) lines.push('Java 版 26.1・26.3 の「マルチプレイ」→「サーバーを追加」: ' + (s.addresses.length ? s.addresses.map(a => '<span class="addr">' + esc(a) + ':' + esc(c.javaPort) + '</span>').join(' / ') : 'この端末の IP:' + esc(c.javaPort)) + '(同じ端末なら localhost:' + esc(c.javaPort) + ')')
   if (c.lan) lines.push('同じ Wi-Fi なら「フレンド」タブの LAN に「' + esc(c.name) + '」が出ます')
   $('join').innerHTML = lines.join('<br>')
   const players = live?.players || []

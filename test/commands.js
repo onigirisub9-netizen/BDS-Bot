@@ -79,4 +79,11 @@ ok('移動(!go・!come)は新しい行き先が前の行き先に代わる(ほ�
   todo.add(move('D')); todo.add(move('E'))
   assert.deepStrictEqual(todo.labels(), ['▶ P', '1. E'])
 })
+ok('!help で一覧を言う', () => {
+  const { Commands, HELP } = require('../src/core/commands')
+  const said = []
+  const c = new Commands({ ...bot, say: m => said.push(m) })
+  assert.strictEqual(c.handle('Steve', '!help'), true)
+  assert.ok(said[0].includes('!help') && HELP.every(h => said[0].includes(h)))
+})
 console.log('✅ コマンドの整理 OK')

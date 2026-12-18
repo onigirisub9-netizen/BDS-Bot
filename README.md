@@ -1,38 +1,71 @@
 # BDS Bot
 
-Minecraft 統合版(Bedrock Edition)の bot と、自作サーバーのアプリです。
+[![CI](https://github.com/onigirisub9-netizen/BDS-Bot/actions/workflows/ci.yml/badge.svg)](https://github.com/onigirisub9-netizen/BDS-Bot/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/onigirisub9-netizen/BDS-Bot)](https://github.com/onigirisub9-netizen/BDS-Bot/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Discord](https://img.shields.io/badge/Discord-参加-5865F2?logo=discord&logoColor=white)](https://discord.gg/WBUmvwWrtU)
+
+[English](README.en.md) | 日本語
+
+Minecraft 統合版(Bedrock Edition)の **bot** と、**自作サーバー** のアプリです。
 自作サーバーには、統合版と Java 版の人がいっしょに入れます。アドオン・mod・スクリプトにも対応しています。
-すべて JavaScript(Node.js)で書いていて、Android・Windows・Linux・Termux で動きます。
+すべて JavaScript(Node.js)で書いていて、Android・iPhone・iPad・Mac・Windows・Linux・Termux で動きます。
+
+<p align="center">
+  <img src=".github/images/iphone.png" alt="iPhone" height="420">
+  <img src=".github/images/ipad.png" alt="iPad" height="420">
+</p>
+<p align="center"><img src=".github/images/mac-server.png" alt="自作サーバー(Mac・ダーク)" width="820"></p>
 
 ## できること
-- **bot:**
-  - Microsoft アカウント・LAN・フレンドのワールド・Realms・自分の BDS に入る
-  - 歩く・道を探す・掘る・建てる・戦う・サバイバルの作業をこなす
-  - ゲームの中のコマンド(`!来て`・`!pvplevel hard @p` など)で動かす
-  - 管理画面(`node web.js`)から、いくつもの bot をまとめて動かす
-- **自作サーバー(`mcserver/`):**
-  - BDS も Java 版のサーバーも使わずに動く
-  - 統合版 1.26.60〜1.26.70 と Java 版 26.1・26.3 に対応。Java 版の人への訳は自作で、Geyser は使っていない
-  - モブ 88 種類(Java 版に合わせた考え方と動き方・道探し)、空腹、戦い、チェスト、作業台
-  - 統合版のアドオン(`.mcpack`・`.mcaddon`)、Script API、`.js` プラグイン
-  - BDS と同じ「動きの予測で見張るずる対策」
-- **ほかの自作サーバー:** Nukkit・Nukkit-MOT(Java)、PMMP(PHP)
-- **アドオン版の bot(`addon/`)**
+### bot
+- Microsoft アカウント・LAN のワールド・フレンドのワールド・Realms・自分の BDS に入る
+- 歩く・道を探す・掘る・建てる・戦う・サバイバルの作業をこなす
+- ゲームの中のコマンドで動かす(`!come`・`!pvp 名前`・`!pvplevel hard @p` など)
+- 管理画面から、いくつもの bot をまとめて動かす。日本語・English・简体中文・한국어
+
+### 自作サーバー(`mcserver/`)
+- BDS も Java 版のサーバーも使わずに、一から書いたサーバー
+- 統合版 1.26.60〜1.26.70 と Java 版 26.1・26.3 の人が同じワールドで遊べる(Java 版への訳は自作)
+- モブ 88 種類(Java 版に合わせた考え方・道探し)・空腹と食べ物・戦い・チェスト・作業台
+- 統合版のアドオン(`.mcpack`・`.mcaddon`)・Script API・`.js` プラグイン
+- BDS と同じ「動きの予測で見張るずる対策」
+
+### そのほか
+- 自作 Nukkit・Nukkit-MOT(Java)・PMMP(PHP)
+- アドオン版の bot(`addon/`)
+
+### 画面は端末に合わせて自動で変わる
+| 端末 | 並べ方 |
+|---|---|
+| iPhone・Android | 1列・下に切りかえ |
+| 折りたたみ(開いたとき)・iPad の分割 | 2列・左に細い切りかえ |
+| iPad・Mac・PC | 左に切りかえ、真ん中に bot、右にほかの項目。Mac は `⌘1`・`⌘2` で切りかえ |
 
 ## ダウンロード
-ビルド済みの物は [Releases](../../releases) にあります。
+[Releases](https://github.com/onigirisub9-netizen/BDS-Bot/releases/latest) から選んでください。
 
-| ファイル | 対象 |
-|---|---|
-| `bds-bot.apk` | Android(8 以降) |
-| `bds-bot-windows.zip` | Windows x64(中の `BDS-Bot.exe` を開く) |
-| `bds-bot-linux-x64.tar.gz` / `bds-bot-linux-arm64.tar.gz` | Linux(`./start.sh`) |
-| `bds-bot-termux.tar.gz` | Termux |
+| ファイル | 対象 | 入れ方 |
+|---|---|---|
+| `bds-bot.apk` | Android 8 以降 | 開いて入れる(「提供元不明のアプリ」を許可) |
+| `bds-bot.ipa` | iPhone・iPad(iOS 14 以降)・Apple シリコンの Mac | 署名なし。ESign・Sideloadly などで署名して入れる |
+| `bds-bot-windows.zip` | Windows 10/11 x64 | 展開して `BDS-Bot.exe` |
+| `bds-bot-linux-x64.tar.gz`・`bds-bot-linux-arm64.tar.gz` | Linux | 展開して `./start.sh` |
+| `bds-bot-termux.tar.gz` | Android の Termux | [README-termux.md](README-termux.md) |
+| `SHA256SUMS.txt` | 照らし合わせ | `sha256sum -c SHA256SUMS.txt` |
+
+## はじめての使い方
+1. アプリを開くと管理画面が出ます(PC は http://127.0.0.1:8080)。
+2. 「bot を追加」で名前と行き先(LAN のワールド・サーバーのアドレスなど)を選んで「追加」。
+3. bot の「起動」を押す。はじめてのときは Microsoft のログイン用のコードが出るので、microsoft.com/link で入れます(bot 用に別のアカウントがおすすめ)。
+4. 自作サーバーは「🖥️ サーバー」から ▶ 起動。統合版は「サーバー」タブにこの端末の IP とポート 19132、Java 版は IP:25565 で入れます。
 
 ## ソースから動かす
 Node.js 20 以降が要ります。
 
 ```sh
+git clone https://github.com/onigirisub9-netizen/BDS-Bot.git
+cd BDS-Bot
 npm ci
 node web.js                     # 管理画面(http://127.0.0.1:8080)
 BOT_NAME=Bot node bot.js        # bot を1つだけ動かす
@@ -40,19 +73,21 @@ node mcserver                   # 自作サーバー
 npm test                        # 試験
 ```
 
-- 設定の例は `bot.conf.example` にあります。
-- 中の作りは [ARCHITECTURE.md](ARCHITECTURE.md) を見てください。
-- 配布物の作り方は `android/build.sh`・`windows/build.sh`・`linux/build.sh`・`termux/build.sh` にあります。
+- 設定の例: `bot.conf.example`
+- 中の作り: [ARCHITECTURE.md](ARCHITECTURE.md)
+- 自作サーバーとプラグインの書き方: [mcserver/README.md](mcserver/README.md)
+- 配布物の作り方: `android/build.sh`・`windows/build.sh`・`linux/build.sh`・`termux/build.sh`、まとめて `tools/release.sh`。IPA は GitHub Actions(`.github/workflows/ios.yml`)
+
+## 参加・問い合わせ
+- バグ・提案: [Issues](https://github.com/onigirisub9-netizen/BDS-Bot/issues)
+- 直したコード: Pull Request([CONTRIBUTING.md](CONTRIBUTING.md))
+- セキュリティの問題: [SECURITY.md](SECURITY.md)
+- Discord: https://discord.gg/WBUmvwWrtU
+- 作者: sifkgkgk
 
 ## 注意
 - Minecraft・Mojang・Microsoft とは関係のない、非公式のツールです。
-- 入るサーバーの決まりを守って使ってください。
+- 入るサーバーの決まりを守って使ってください。公開サーバーで決まりに反する使い方をすると、BAN されることがあります。
 
 ## ライセンス
-MIT License です([LICENSE](LICENSE))。
-ほかの人が作った部品とデータは、それぞれのライセンスに従います([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))。
-
-## 問い合わせ・参加
-- 作者: sifkgkgk
-- Discord: https://discord.gg/WBUmvwWrtU
-- バグの報告・提案は Issues へ、直したコードは Pull Request へどうぞ。
+MIT License([LICENSE](LICENSE))。ほかの人が作った部品とデータは、それぞれのライセンスに従います([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))。

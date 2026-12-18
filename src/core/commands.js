@@ -2,7 +2,7 @@
 // チャットコマンド(2026-11 に整理した)
 //
 // 持ち主が「!コマンド」で話しかけると、頼み事を聞く(アプリのチャット欄からも同じ)。
-//   !tell !go !stop !let !come !info !pvp(使い方は下の HELP)
+//   !help !tell !go !stop !let !come !info !pvp(使い方は下の HELP)
 // 時間のかかるもの(!go !come !pvp)は「やること」(todo.js)に並べて1つずつやる。すぐ済むものはすぐやる。
 // 引数の型: mess(何語でも。空白は "…")・str・int・selector(@a @p @r @s @e[…]・名前)・xyz(x y z。~ は bot の位置から)・json
 // ============================================================
@@ -122,6 +122,11 @@ class Commands {
     const usage = line => (bot.say(`使い方: ${line}`), true)
 
     switch (command) {
+      // !help: 使えるコマンドの一覧
+      case 'help': {
+        bot.say('コマンドの一覧:\n!help この一覧\n' + HELP.join('\n'))
+        return true
+      }
       // !tell <target : selector-player> <message : mess>: [1] に [2] と言う(見えていなくても、オンラインならよい)
       case 'tell': {
         const [target, ...words] = args

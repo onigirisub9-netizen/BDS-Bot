@@ -1,0 +1,110 @@
+# 配布物を作ってリリースに上げる: v で始まるタグを push するか、Actions の画面で「Run workflow」(タグの名前を入れる)
+#   Windows・Linux(x64・arm64)・Termux・IPA を作って、そのタグのリリースに上げる(なければ作る)
+#   APK は署名の鍵を GitHub に置かないので、作者が手元で tools/release.sh で作って上げる(上げると SHA256SUMS も作り直す)
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: リリースのタグ(例 v2026.12.19)
+        required: true
+      publish:
+        description: リリースに上げる(切ると、作るだけで上げない)
+        type: boolean
+        default: true
+permissions:
+  contents: write
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: 道具
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 zip unzip xz-utils
+      - run: npm ci --no-audit --no-fund
+      - name: 版の名前
+        run: |
+          echo "VERSION_NAME=${TAG#v}" >> "$GITHUB_ENV"
+          mkdir -p dist
+      - name: Windows
+        run: bash windows/build.sh dist/bds-bot-windows.zip
+      - name: Linux
+        run: bash linux/build.sh dist
+      - name: Termux
+        run: bash termux/build.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop
+          path: dist/*
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+      - run: npm ci --omit=dev --ignore-scripts
+      - name: nodejs-mobile(iOS の node)
+        run: |
+          curl -sSLo nm.zip https://github.com/nodejs-mobile/nodejs-mobile/releases/download/v18.20.4/nodejs-mobile-v18.20.4-ios.zip
+          unzip -q nm.zip 'NodeMobile.xcframework/*' -d ios/
+      - run: bash ios/stage.sh
+      - name: Xcode のプロジェクト
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+      - name: ビルド(署名なし)
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild -project BDSBot.xcodeproj -scheme BDSBot -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            MARKETING_VERSION="${TAG#v}" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: IPA にまとめる
+        run: |
+          cd ios
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/BDSBot.app Payload/
+          zip -qry bds-bot.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: ios/bds-bot.ipa
+  publish:
+    needs: [desktop, ios]
+    if: github.event_name == 'push' || github.event.inputs.publish == 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: リリースに上げる
+        run: |
+          set -e
+          cd out
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "BDS Bot ${TAG#v}" --notes "配布物の一覧と入れ方は README を見てください。" --target "$GITHUB_SHA"
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber bds-bot-windows.zip bds-bot-linux-x64.tar.gz bds-bot-linux-arm64.tar.gz bds-bot-termux.tar.gz bds-bot.ipa
+          # 上がっている物(APK があればそれも)のチェックサム
+          mkdir -p all && cd all
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" --skip-existing --pattern 'bds-bot*'
+          sha256sum bds-bot* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber SHA256SUMS.txt

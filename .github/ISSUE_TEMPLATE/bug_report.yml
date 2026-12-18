@@ -1,0 +1,39 @@
+name: バグの報告 / Bug report
+description: うまく動かないところを教えてください / Something does not work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 何が起きましたか / What happened
+      description: 何をしたら、どうなったか。期待していた動き / Steps and what you expected
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 使っている物 / Platform
+      options: [Android (APK), iPhone, iPad, Mac, Windows, Linux, Termux, ソースから / from source]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: BDS Bot の版 / BDS Bot version
+      placeholder: v2026.12.18
+  - type: input
+    id: mc
+    attributes:
+      label: Minecraft の版 / Minecraft version
+      placeholder: 統合版 1.26.70 / Java 26.3
+  - type: dropdown
+    id: part
+    attributes:
+      label: どの部分 / Which part
+      options: [bot, 自作サーバー / mcserver, 管理画面 / web panel, アドオン版 / addon, そのほか / other]
+  - type: textarea
+    id: log
+    attributes:
+      label: ログ / Logs
+      description: 管理画面のログや、エラーの文。アカウントの名前・トークンは消してください / Remove account names and tokens
+      render: text
