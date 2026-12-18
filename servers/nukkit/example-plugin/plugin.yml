@@ -1,0 +1,14 @@
+name: HelloPlugin
+main: example.HelloPlugin
+version: 1.0.0
+api: ["1.0.0"]
+author: BDS Bot
+description: 自作 Nukkit のプラグインの見本
+commands:
+  hello:
+    description: あいさつを返す
+    usage: /hello [名前]
+  heal:
+    description: 体力を戻す(OP だけ)
+    usage: /heal
+    default: op

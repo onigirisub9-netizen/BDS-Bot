@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bot の管理</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BDS Bot">
+<script src="/i18n.js"></script>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #667085; --line: #e3e6eb;
+    --accent: #2f6fde; --accent-text: #ffffff; --ok: #1a8f4c; --warn: #b26a00; --bad: #c4362c; --code: #eef2fb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171c; --card: #1d2128; --text: #e7eaf0; --muted: #98a1b2; --line: #2c323c;
+      --accent: #5b8ff0; --accent-text: #0d1117; --ok: #4cc584; --warn: #e3a33b; --bad: #f0706a; --code: #222b3b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 4px 0 16px; }
+  h2 { font-size: 15px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .muted { color: var(--muted); }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--muted); }
+  .dot.on { background: var(--ok); }
+  .dot.off { background: var(--bad); }
+  input, select, button { font: inherit; border-radius: 8px; border: 1px solid var(--line); padding: 8px 12px; background: var(--card); color: var(--text); }
+  input { flex: 1 1 160px; min-width: 0; }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: .5; cursor: default; }
+  .bot { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 10px; background: var(--bg); }
+  .bot:first-of-type { margin-top: 0; }
+  .bot.running { border-left: 4px solid var(--ok); }
+  .badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; margin-left: 8px; vertical-align: 2px; background: var(--line); color: var(--muted); }
+  .badge.on { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+  .badge.wait { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  button, select { min-height: 40px; }
+  summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 4px 0; }
+  details.box > summary { font-size: 15px; }
+  .bot-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .name { font-weight: 700; font-size: 16px; }
+  .facts { display: flex; gap: 14px; flex-wrap: wrap; margin: 4px 0 8px; font-size: 14px; }
+  .login { background: var(--code); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+  .login .code { font: 700 22px/1.3 ui-monospace, Menlo, monospace; letter-spacing: 2px; }
+  .login a { color: var(--accent); }
+  pre { margin: 6px 0 0; background: var(--code); border-radius: 8px; padding: 8px 10px; font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; max-height: 180px; overflow: auto; }
+  pre.chat { max-height: 260px; }
+  a.open-chat { color: var(--accent); text-decoration: none; font-size: 14px; margin-right: 14px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .error { color: var(--bad); font-size: 14px; min-height: 1em; }
+  img.skin { width: 64px; height: 64px; image-rendering: pixelated; background: var(--muted); border-radius: 4px; flex: none; }
+  label.filebtn { display: inline-block; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; }
+  .note { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  .cmds { display: grid; gap: 6px; margin-top: 6px; }
+  .srvform { margin-top: 8px; padding: 8px; border: 1px solid var(--line, #8884); border-radius: 8px; }
+  button.cmd { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; }
+  button.cmd code { font: 600 13px/1.4 ui-monospace, Menlo, monospace; color: var(--accent); }
+  button.cmd span { font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row" style="justify-content:space-between"><h1 data-i18n="title">bot の管理</h1><span class="row"><a href="/server" style="color:var(--accent);text-decoration:none">🖥️ 自作サーバー</a><button id="soundToggle" title="sound">🔇</button><span id="langBox"></span></span></div>
+
+  <section>
+    <h2 data-i18n="bots">bot</h2>
+    <div id="bots" class="muted" data-i18n="loading">読み込み中…</div>
+  </section>
+
+  <section>
+    <h2 data-i18n="addBot">bot を追加</h2>
+    <div class="row">
+      <input id="newName" data-i18n-ph="namePh" placeholder="名前(英数字。例: Mikan2)" maxlength="16" autocomplete="off">
+      <select id="newMode">
+        <option value="lan" data-i18n="mode.lan">LAN のワールド</option>
+        <option value="bds" data-i18n="mode.bds">BDS サーバー</option>
+        <option value="remote" data-i18n="mode.remote">ほかのサーバー(アカウントあり)</option>
+        <option value="friend" data-i18n="mode.friend">フレンドのワールド</option>
+        <option value="realm" data-i18n="mode.realm">Realms(招待コード)</option>
+      </select>
+      <input id="newCount" type="number" min="1" max="30" value="1" inputmode="numeric" style="flex:0 1 70px" data-i18n-title="countTitle" title="人数" hidden>
+      <button class="primary" id="add" data-i18n="add">追加</button>
+    </div>
+    <div class="row" id="newRealmRow" style="margin-top:8px" hidden>
+      <input id="newRealm" data-i18n-ph="realmPh" placeholder="招待リンク(https://realms.gg/…)かコード" autocomplete="off">
+    </div>
+    <div class="row" id="newFriendRow" style="margin-top:8px" hidden>
+      <input id="newFriend" data-i18n-ph="friendPh" placeholder="フレンドの名前かワールド名(空ならどれでも)" autocomplete="off">
+    </div>
+    <div class="row" id="newRemote" style="margin-top:8px" hidden>
+      <input id="newHost" data-i18n-ph="hostPh" placeholder="アドレス(例: play.example.com)" autocomplete="off" list="publicServers">
+      <!-- 入れることを確かめた公開サーバー(選ぶとアドレスが入る。ポートはどれも 19132) -->
+      <datalist id="publicServers">
+      </datalist>
+      <input id="newPort" data-i18n-ph="portPh" placeholder="ポート" value="19132" inputmode="numeric" style="flex:0 1 90px">
+    </div>
+    <p class="note" id="newModeHelp"></p>
+    <div class="error" id="addError"></div>
+    <details><summary data-i18n="more">くわしく</summary><p class="note" data-i18n="addNote">LAN のワールドとほかのサーバーに入る bot は、1人につき Microsoft アカウントが1つ要ります。初めて起動すると、ここにログイン用のコードが出ます。LAN のワールドに入れるのは、ホストの人を含めて最大5人です。Java 版のサーバー(Paper など)には、Geyser を入れれば「ほかのサーバー」で入れます(ポートはふつう 19132)。</p></details>
+  </section>
+
+  <section>
+    <h2 data-i18n="destinations">行き先</h2>
+    <div id="world" data-i18n="searching">さがしています…</div>
+    <div id="bds"></div>
+  </section>
+
+  <section id="gamesBox" style="display:none">
+    <h2 data-i18n="games">🎮 ゲームを開く</h2>
+    <div id="gamesList" class="row"></div>
+  </section>
+
+  <section id="remoteBox" style="display:none">
+    <details class="box"><summary data-i18n="remote">📱 ほかの端末(iPhone など)から使う</summary>
+    <div class="muted" data-i18n="remoteHelp">同じ Wi-Fi の iPhone・PC から、パスワードを入れて開けます。iPhone は Safari で開いて「共有 → ホーム画面に追加」すると、アプリのように使えます。</div>
+    <div id="remoteUrls" style="margin:6px 0"></div>
+    <div class="row">
+      <input id="remotePass" type="password" data-i18n-ph="remotePassPh" placeholder="パスワード(6文字以上)" autocomplete="new-password">
+      <button id="remoteOn" data-i18n="remoteOn">開ける</button>
+      <button id="remoteOff" data-i18n="remoteOff">やめる</button>
+    </div>
+    </details>
+  </section>
+
+
+
+
+
+
+
+
+
+
+</main>
+
+<script>
+const $ = id => document.getElementById(id)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const api = (method, url, body) => fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Bot-UI': '1' }, body: body && JSON.stringify(body) }).then(r => r.json())
+const openLogs = new Set()
+const drafts = new Map() // 起動前に選んだ行き先(画面を作り直しても消えないように)
+const worldLists = new Map() // 「🔍 探す」で見つけたフレンドのワールド(bot ごと。'loading' は探している途中)
+const MODE_KEYS = ['lan', 'bds', 'remote', 'friend', 'realm']
+const SERVER_KEYS = []
+// (SERVER_KEYS: 大きな公開サーバーの専用 bot。設定は core/servers.js)
+const modeName = k => t('mode.' + k)
+
+// 「🎮 サーバー」: ロビーに戻る・メニューを開く/選ぶ・このサーバーのコマンド(開いている間だけ bot に聞く)
+const serverStates = new Map() // bot → /menu の答え
+function serverHtml(b) {
+  const name = esc(b.name)
+  const st = serverStates.get(b.name)
+  const open = isOpen('srv:' + b.name)
+  let body = `<p class="note">${t('srvLoading')}</p>`
+  if (st?.error) body = `<p class="note">${esc(st.error)}</p>`
+  else if (st) {
+    const known = st.server
+    const buttons = b.running ? `<div class="row" style="margin-top:6px">
+        <button data-srvcmd="${name}" data-cmd="!cmd lobby">${t('srvLobby', { cmd: esc(known?.lobby || '/lobby') })}</button>
+        <button data-srvmenu="${name}">${t('srvMenuOpen')}</button>
+        ${st.form ? `<button data-srvcmd="${name}" data-cmd="!cmd menu close">${t('srvMenuClose')}</button>` : ''}</div>` : `<p class="note">${t('srvStopped')}</p>`
+    const form = st.form ? `<div class="srvform"><b>${esc(st.form.title || t('srvMenu'))}</b>${st.form.content ? `<p class="note">${esc(st.form.content.slice(0, 200))}</p>` : ''}
+        <div class="row" style="flex-wrap:wrap;margin-top:4px">${st.form.buttons.map((x, i) => !x ? '' : `<button data-formreply="${name}" data-id="${esc(st.form.id)}" data-index="${i}">${esc(x || '#' + i)}</button>`).join('')}</div></div>` : ''
+    const curated = (known?.commands || []).map(([syntax, key]) => `<button class="cmd" data-template="${esc(fillPlaceholders(syntax))}" data-to="${name}"><code>${esc(fillPlaceholders(syntax))}</code><span class="muted">${t(key)}</span></button>`).join('')
+    const live = (st.commands || []).map(c => `<button class="cmd" data-template="${esc(c.usages[0].replace(/\s*\[[^\]]*\]/g, ''))}" data-to="${name}"><code>${esc(c.usages.join('  '))}</code><span class="muted">${esc(c.description)}${c.aliases.length ? ` (${esc(c.aliases.map(a => '/' + a).join(' '))})` : ''}</span></button>`).join('')
+    body = `${buttons}${form}
+      ${curated ? `<p class="note" style="margin-top:8px">${t('srvCurated')}</p><div class="cmds">${curated}</div>` : ''}
+      <p class="note" style="margin-top:8px">${live ? t('srvLive', { n: st.commands.length }) : t('srvNoLive')}</p>${live ? `<div class="cmds">${live}</div>` : ''}`
+  }
+  return `<details data-k="srv:${name}" data-srv="${name}" ${open}><summary>${t('srvSection', { name: esc(b.server ? modeName(b.server) : b.host || '') })}</summary>${body}</details>`
+}
+// 開いている「🎮 サーバー」の中身を bot に聞く(2秒に1回まで)
+const serverAsked = new Map()
+async function refreshServers() {
+  for (const key of openLogs) {
+    if (!key.startsWith('srv:')) continue
+    const n = key.slice(4)
+    if (Date.now() - (serverAsked.get(n) || 0) < 2000) continue
+    serverAsked.set(n, Date.now())
+    const r = await api('GET', `/api/bots/${encodeURIComponent(n)}/menu`)
+    serverStates.set(n, r.error ? { error: errorText(r) } : r)
+  }
+}
+
+// 見つけたフレンドのワールド。入れるものは押すとそのワールドに入る(名前でなく、そのワールドそのものを覚える)。入れないものは理由を出す
+function worldListHtml(name) {
+  const list = worldLists.get(name)
+  if (list === 'loading') return `<p class="note">${t('worldsLoading')}</p>`
+  if (list.error) return `<p class="note">${esc(list.error)}</p>`
+  // (bot が、ワールドを開いている人と同じアカウントだと、自分のワールドは一覧に出ず、入れない)
+  const account = list.gamertag ? `<p class="note">${esc(t('botAccount', { gamertag: list.gamertag }))}</p>` : ''
+  if (!list.worlds.length) return `${account}<p class="note">${esc(t('noWorlds', { name: list.gamertag || name }))}</p>`
+  const help = list.worlds.some(w => !w.why) ? `<p class="note">${t('pickWorldHelp')}</p>` : ''
+  return `${account}${help}<div class="row" style="margin-top:6px;flex-wrap:wrap">${list.worlds.map(w => w.why
+    ? `<button disabled title="${esc(w.why)}">${esc(w.world)}(${esc(w.host)})✖ ${esc(w.why)}</button>`
+    : `<button class="primary" data-joinworld="${esc(name)}" data-value="${esc(w.pick)}" data-key="${esc(w.key || '')}">▶ ${esc(w.world)}(${esc(w.host)}・${esc(w.version)}・${esc(w.players)})</button>`).join('')}
+    <button data-worlds="${esc(name)}">${t('reloadWorlds')}</button></div>`
+}
+
+function render(state) {
+  const w = state.world
+  $('world').innerHTML = w
+    ? `<span class="dot on"></span><b>${esc(w.name)}</b> <span class="muted">(${esc(t('worldFound', { host: w.host, version: w.version, players: w.players, max: w.max }))})</span>`
+    : `<span class="dot off"></span>${esc(t('noWorld'))}<span class="muted">${esc(t('noWorldHint'))}</span>`
+  const b = state.bds
+  // アプリ(APK)からは BDS が見えないので、行き先だけ出す
+  $('bds').innerHTML = b.app
+    ? `<div class="row" style="margin-top:8px"><span>${t('bdsServer')}: ${esc(b.host)}:${esc(b.port)} <span class="muted">${t('bdsInTermux')}</span></span></div>`
+    : `<div class="row" style="margin-top:8px"><span>${t('bdsServer')}: ${b.running ? (b.ready ? `<span class="dot on"></span>${t('running')}` : `<span class="dot"></span>${t('starting')}`) : `<span class="dot off"></span>${t('stopped')}`}</span>
+    ${b.running ? `<button class="danger" data-bds="stop">${t('stop')}</button>` : b.found ? `<button class="primary" data-bds="start">${t('start')}</button>` : `<span class="muted">${esc(t('bdsMissing', { dir: b.dir }))}</span>`}</div>`
+
+  // bot がまだいない: はじめかたを出す。BDS がなければ、行き先は「ほかのサーバー」から選ぶ
+  if (!state.bots.length) {
+    $('bots').innerHTML = `<div class="note">${t('howToStart')}</div>`
+    if (!b.app && !b.found && !render.modeChosen) { render.modeChosen = true; $('newMode').value = 'remote'; $('newMode').dispatchEvent(new Event('change')) }
+    return
+  }
+  $('bots').innerHTML = state.bots.map(b => {
+    const name = esc(b.name)
+    const where = b.server ? `${modeName(b.server)}(${esc(b.host)})` : b.mode === 'realm' ? `Realms(${esc(b.realm)})` : b.mode === 'remote' ? `${esc(b.host)}:${esc(b.port)}` : b.mode === 'friend' ? `${t('friendWorld')}${b.friend ? `(${esc(b.friend)})` : ''}` : modeName(b.mode)
+    const d = drafts.get(b.name) || { mode: b.server || b.mode, host: b.host || '', port: b.port || 19132, friend: b.friend || '', realm: b.realm || '' }
+    // 押したばかりの起動・停止は、画面に反映されるまで「起動しています…」などを出す(押したのが戻ったように見えないように)
+    const p = pending.get(b.name)
+    const pend = p && Date.now() < p.until && (p.kind === 'start' ? !b.running || !b.gameName : b.running) ? p.kind : null
+    if (p && !pend) pending.delete(b.name)
+    const loginState = b.mode !== 'bds' ? (b.loggedIn ? t('loggedIn') : t('notLoggedIn')) : t('noAccount')
+    const badge = pend === 'start' ? `<span class="badge wait">${t('starting2')}</span>` : pend === 'stop' ? `<span class="badge wait">${t('stopping2')}</span>`
+      : b.loginCode ? `<span class="badge wait">${t('waitLogin')}</span>` : b.running ? `<span class="badge on">${t('running')}</span>` : `<span class="badge">${t('stopped')}</span>`
+    const buttons = b.external
+      ? `<button class="danger" data-stop="${name}" ${b.running ? '' : 'disabled'}>${t('stop')}</button>`
+      : b.running || pend === 'start'
+        ? `<button data-quick="!rejoin" data-to="${name}" ${pend ? 'disabled' : ''}>${t('rejoin')}</button>
+           <button class="danger" data-stop="${name}" ${pend === 'stop' ? 'disabled' : ''}>${t('stop')}</button>`
+        : `<button class="primary" data-start="${name}" ${pend ? 'disabled' : ''}>${t('start')}</button>
+           <button data-remove="${name}">${t('remove')}</button>`
+    // つないでいる・待っている様子(どの方法でどこへ・あと何秒)。待っていれば「今すぐ入る」
+    const st = b.running && b.status && b.status.phase !== 'in' ? b.status : null
+    const how = st ? ({ nethernet: t('mode.lan'), friend: t('friendWorld'), raknet: modeName(b.mode) }[st.transport] || '') : ''
+    const waitLong = st?.phase === 'waiting' && (st.waitSec ?? 0) > 120
+    const statusLine = st ? `<div class="login">🔌 ${esc(t(st.phase === 'waiting' ? (waitLong ? 'stWaitingMin' : 'stWaiting') : 'stConnecting', { how, where: st.transport === 'raknet' ? `${st.host}:${st.port}` : st.transport === 'friend' ? (st.friend || t('anyWorld')) : t('sameWifi'), sec: st.waitSec ?? 0, min: Math.ceil((st.waitSec ?? 0) / 60) }))}
+      ${st.phase === 'waiting' && st.why && st.why.length > 16 ? `<br><span class="muted">${esc(st.why)}</span>` : ''}
+      ${st.phase === 'waiting' ? `<button class="primary" data-now="${name}">${t('joinNow')}</button>` : ''}</div>` : ''
+    // ログインのコード: 期限(15分)を数える。コピー・出し直し
+    let login = ''
+    if (b.loginCode) {
+      const seen = loginSeen.get(b.name)
+      if (!seen || seen.code !== b.loginCode) loginSeen.set(b.name, { code: b.loginCode, at: Date.now() })
+      const left = Math.max(0, 15 * 60 - Math.round((Date.now() - loginSeen.get(b.name).at) / 1000))
+      login = `<div class="login">${t('loginPrompt')}<br>${t('loginHow', { link: '<a href="https://www.microsoft.com/link" target="_blank" rel="noopener">microsoft.com/link</a>', code: `<span class="code">${esc(b.loginCode)}</span>` })}
+        <span class="muted">${left > 0 ? t('loginLeft', { m: Math.floor(left / 60), s: String(left % 60).padStart(2, '0') }) : t('loginExpired')}</span>
+        <div class="row" style="margin-top:6px"><button data-copy="${esc(b.loginCode)}">${t('copyCode')}</button><button data-newcode="${name}">${t('newCode')}</button></div></div>`
+    }
+    // 止まっているときだけ、行き先を変えられる(選んだ行き先に要る欄だけ出す)
+    const dest = !b.running && !b.external && !pend ? `<details data-k="dest:${name}" ${isOpen('dest:' + b.name)}><summary>${t('changeDest')}</summary>
+      <div class="row" style="margin-top:6px"><select data-mode="${name}">${MODE_KEYS.map(k => `<option value="${k}" ${d.mode === k ? 'selected' : ''}>${modeName(k)}</option>`).join('')}</select>
+        ${d.mode === 'remote' ? `<input data-host="${name}" value="${esc(d.host)}" placeholder="${t('addressPh')}" style="flex:1 1 140px"><input data-port="${name}" value="${esc(d.port)}" placeholder="${t('portPh')}" inputmode="numeric" style="flex:0 1 80px">` : ''}
+        ${d.mode === 'friend' ? `<input data-friend="${name}" value="${esc(d.friend)}" placeholder="${t('friendNamePh')}" style="flex:1 1 160px"><button data-worlds="${name}">${t('findWorlds')}</button>` : ''}
+        ${d.mode === 'realm' ? `<input data-realm="${name}" value="${esc(d.realm || '')}" placeholder="${t('realmPh')}" style="flex:1 1 200px">` : ''}</div>
+      <p class="note">${t('modeHelp.' + d.mode)}</p>
+      ${d.mode === 'friend' && worldLists.has(b.name) ? worldListHtml(b.name) : ''}</details>` : ''
+    return `<div class="bot ${b.running ? 'running' : ''}">
+      <div class="bot-head">
+        <div><span class="name">${name}</span>${badge}
+          ${b.gameName ? `<span class="muted">(${esc(t('inGame', { name: b.gameName }))})</span>` : ''}</div>
+        <div class="row">${buttons}</div>
+      </div>
+      <div class="facts muted">
+        <span>📍 ${where}${b.external ? t('viaScript') : ''}</span>
+        ${b.hp ? `<span>${esc(t('hp', { hp: b.hp }))}</span>` : ''}
+        ${b.task ? `<span>${esc(t('now', { task: b.task }))}</span>` : ''}
+        ${b.mode !== 'bds' ? `<span>${loginState}</span>` : ''}
+      </div>
+      ${statusLine}
+      ${login}
+      <div class="row" style="margin:4px 0"><span class="muted">${t('behaviorLabel')}:</span>
+        <select data-behavior="${name}">${['auto', 'stay', 'protect', 'ghost'].map(k => `<option value="${k}" ${(b.behavior || 'stay') === k ? 'selected' : ''}>${t('beh.' + k)}</option>`).join('')}</select>
+        ${!b.external ? `<button data-quiet="${name}" data-set="${b.quiet ? 'off' : 'on'}" title="${t('quietNote')}" style="${b.quiet ? 'opacity:.75' : ''}">${t(b.quiet ? 'chatOff' : 'chatOn')}</button>` : ''}
+        ${b.mode !== 'bds' && b.loggedIn && !b.external ? `<button data-logout="${name}">${t('logout')}</button>` : ''}</div>
+      ${!b.external ? `<details data-k="skin:${name}" ${isOpen('skin:' + b.name)}><summary>${t('skin')}${b.skin ? '' : `<span class="muted">${t('skinDefault')}</span>`}</summary>
+        <div class="row" style="margin-top:6px">
+          ${b.skin ? `<img class="skin" src="/api/bots/${encodeURIComponent(b.name)}/skin?rev=${b.skin.rev}" alt="">` : ''}
+          <label class="filebtn"><input type="file" accept="image/png" data-skinfile="${name}" hidden>${t('skinPick')}</label>
+          <label class="muted"><input type="checkbox" data-skinslim="${name}" ${(b.skin ? b.skin.slim : slimDrafts.get(b.name)) ? 'checked' : ''} style="flex:none"> ${t('skinSlim')}</label>
+          ${b.skin ? `<button data-skinreset="${name}">${t('skinReset')}</button>` : ''}
+        </div>
+        <p class="note">${t('skinNote')}</p>
+      </details>` : ''}
+      ${dest}
+      ${b.server || b.mode === 'remote' ? serverHtml(b) : ''}
+      ${b.mode !== 'bds' && !b.external ? `<details data-k="fr:${name}" ${isOpen('fr:' + b.name)}><summary>${t('friends')}</summary>
+        <div class="row" style="margin-top:6px">
+          <input data-friendadd="${name}" value="${esc(friendDrafts.has(b.name) ? friendDrafts.get(b.name) : b.friendAdd)}" placeholder="${t('friendAddPh')}" style="flex:1 1 200px">
+          <label class="muted"><input type="checkbox" data-autoaccept="${name}" ${b.autoAccept ? 'checked' : ''} style="flex:none"> ${t('followBack')}</label>
+          <button data-savefriends="${name}">${t('save')}</button>
+        </div>
+        <p class="note">${t('friendNote')}</p>
+        ${b.friendLog?.length ? `<pre>${esc(b.friendLog.join('\n'))}</pre>` : ''}
+      </details>` : ''}
+      ${b.mode !== 'bds' && b.loggedIn && !b.external ? gamertagHtml(b) : ''}
+      <div class="row" style="margin-top:6px">${state.bds.app ? `<a class="open-chat" href="bdsbot://view?bot=${encodeURIComponent(b.name)}">${t('openView')}</a> <a class="open-chat" href="bdsbot://music?bot=${encodeURIComponent(b.name)}">${t('openMusic')}</a> ` : ''}<a class="open-chat" href="/chat?bot=${encodeURIComponent(b.name)}">${t('openChat')}</a> <a class="open-chat" href="/chat?bot=${encodeURIComponent(b.name)}&tab=log">${t('openLog')}</a></div>
+      <details data-k="chat:${name}" data-chat="${name}" ${isOpen('chat:' + b.name)}><summary>${t('chat')}</summary>
+        <pre class="chat">${esc((b.chat || []).join('\n')) || `<span class="muted">${t('none')}</span>`}</pre>
+        <div class="row" style="margin-top:6px">
+          <input data-chatinput="${name}" value="${esc(chatDrafts.get(b.name) || '')}" placeholder="${t('chatPh')}" enterkeyhint="send" style="flex:1 1 200px">
+          <button class="primary" data-send="${name}">${t('send')}</button>
+        </div>
+        <details data-k="cmds:${name}" ${isOpen('cmds:' + b.name)}><summary>${t('cmdList')}</summary>
+          <div class="cmds">${COMMANDS.map(([syntax, key]) => `<button class="cmd" data-template="${esc(fillPlaceholders(syntax))}" data-to="${name}"><code>${esc(fillPlaceholders(syntax))}</code><span class="muted">${t(key)}</span></button>`).join('')}</div>
+        </details>
+      </details>
+      <details data-k="log:${name}" data-log="${name}" ${isOpen('log:' + b.name)}><summary>${t('latestLog')}</summary><pre>${esc(b.log.join('\n'))}</pre></details>
+    </div>`
+  }).join('')
+}
+
+// Minecraft のコマンドのような書き方の一覧。<…> は入れる所(押すと入力欄に入り、最初の <…> が選ばれる)
+const COMMANDS = [
+  ['<message>', 'cmd.chat'],
+  ['!tell <selector> <message>', 'cmd.tell2'],
+  ['!go <selector>', 'cmd.goSel'],
+  ['!go <xyz>', 'cmd.goXyz2'],
+  ['!stop', 'cmd.stopAll'],
+  ['!let own <selector>', 'cmd.let'],
+  ['!come one', 'cmd.comeOne'],
+  ['!come inf', 'cmd.comeInf'],
+  ['!info all', 'cmd.info'],
+  ['!pvp <selector> kill <n>', 'cmd.pvp'],
+  ['!cmd every <min> <command>', 'cmd.every'],
+  ['!cmd loop <sec> <text>', 'cmd.loop'],
+  ['!cmd stop', 'cmd.stop'],
+  ['!cmd scan', 'cmd.scan']
+]
+const fillPlaceholders = syntax => syntax.replace(/<(target|text|min|sec|command|question|server|place|xyz|selector|message|n)>/g, (_, k) => `<${t('ph.' + k)}>`)
+const isOpen = key => (openLogs.has(key) ? 'open' : '')
+const pending = new Map() // 押したばかりの起動・停止 name -> { kind, until }
+const loginSeen = new Map() // ログインのコードが初めて見えた時刻(期限を数える)
+// ゲーマータグを変える欄(xbox.com と同じ: 確かめる → 無料なら変える・有料なら Microsoft のページへ)
+function gamertagHtml(b) {
+  const name = esc(b.name)
+  const g = gtState.get(b.name) || {}
+  const c = g.check
+  let result = ''
+  if (c === 'loading') result = `<p class="note">${t('gtChecking')}</p>`
+  else if (c?.error) result = `<p class="note">⚠️ ${esc(c.error)}</p>`
+  else if (c?.composed) {
+    result = `<p class="note">${esc(t('gtWillBe', { gt: c.composed }))} ${c.hasFree ? esc(t('gtFree')) : esc(t('gtPaid'))}</p>
+      <div class="row">${c.hasFree
+        ? `<button class="primary" data-gtchange="${name}" data-gt="${esc(c.composed)}">${t('gtChange')}</button>`
+        : `<a class="open-chat" href="${esc(c.paidUrl || 'https://social.xbox.com/changegamertag')}" target="_blank" rel="noopener">${t('gtOpenPaid')}</a>`}</div>`
+  }
+  return `<details data-k="gt:${name}" data-gtsection="${name}" ${isOpen('gt:' + b.name)}><summary>${t('gtSection')}</summary>
+    <p class="note">${g.current ? esc(t('gtNow', { gt: g.current })) : `<button data-gtload="${name}">${t('gtLoad')}</button>`}</p>
+    <div class="row" style="margin-top:6px">
+      <input data-gtinput="${name}" value="${esc(g.draft || '')}" placeholder="${t('gtPh')}" maxlength="15" style="flex:1 1 200px">
+      <button data-gtcheck="${name}" ${c === 'loading' ? 'disabled' : ''}>${t('gtCheck')}</button>
+    </div>
+    ${result}
+    <p class="note">${t('gtNote')}</p>
+  </details>`
+}
+function gtError(result) {
+  const key = 'err.' + result.code
+  return result.code && t(key) !== key ? t(key) : (result.error || '')
+}
+const friendDrafts = new Map() // 書きかけのフレンドの名前
+const slimDrafts = new Map() // スキンを入れる前に選んだ「細い腕」
+const gtState = new Map() // ゲーマータグの欄(bot ごと): { draft 書きかけ, current 今の名前, check 'loading' か確かめた結果 か { error } }
+
+// 日本語の変換中に作り直すと、書きかけが壊れる
+let composing = false
+document.addEventListener('compositionstart', () => { composing = true })
+document.addEventListener('compositionend', () => { composing = false })
+const chatDrafts = new Map() // 書きかけのチャット(画面を作り直しても消えないように)
+async function sendChat(name, text) {
+  if (!text.trim()) return
+  // (/tell など、/ で始まるのは Minecraft のコマンドとして bot が打つ)
+  if (text.trim().startsWith('/')) text = '!cmd ' + text.trim()
+  const result = await api('POST', `/api/bots/${encodeURIComponent(name)}/chat`, { text })
+  if (result.error) { alert(errorText(result)); return false }
+  // bot はすぐ読むので、すぐ画面に出す
+  setTimeout(refresh, 300)
+  setTimeout(refresh, 900)
+  return true
+}
+function scrollChats() {
+  for (const pre of document.querySelectorAll('pre.chat')) pre.scrollTop = pre.scrollHeight
+}
+
+// ---------- 効果音 ----------
+// 出来事(チャットが来た・体力が減った・死んだ・ゲームに入った・ログインのコードが出た)で鳴らす。
+// 音は入っている Minecraft の本体から読む(/sound/…)。本体がない所(PC など)では、ここで作った短い音を鳴らす。
+// 鳴らすかは右上の 🔊/🔇(この端末に覚える。初めは鳴らす)
+let soundOn = true
+try { soundOn = localStorage.getItem('bdsbot-sound') !== 'off' } catch (_) {}
+const soundCache = new Map()
+let audioCtx = null
+function beep(kind) {
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)()
+    const notes = { chat: [880], hurt: [180, 120], death: [300, 200, 120], spawn: [523, 659, 784], login: [988, 1319], click: [660] }[kind] || [660]
+    notes.forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + i * 0.09
+      o.type = kind === 'hurt' || kind === 'death' ? 'square' : 'sine'
+      o.frequency.value = f
+      g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15)
+      o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + 0.16)
+    })
+  } catch (_) {}
+}
+function playSound(kind) {
+  if (!soundOn) return
+  const known = soundCache.get(kind)
+  if (known === false) return beep(kind)
+  const a = new Audio(`/sound/${kind}?r=${Math.random()}`)
+  a.volume = 0.6
+  a.onerror = () => { soundCache.set(kind, false); beep(kind) }
+  a.play().catch(() => {})
+}
+const lastSeen = new Map()
+function playEvents(state) {
+  let sound = null
+  const rank = { death: 5, hurt: 4, login: 3, spawn: 2, chat: 1 }
+  const want = k => { if (!sound || rank[k] > rank[sound]) sound = k }
+  for (const b of state.bots) {
+    const prev = lastSeen.get(b.name)
+    const now = { hp: Number(b.hp) || null, chat: (b.chat || []).length, login: !!b.loginCode, game: !!b.gameName && b.running }
+    lastSeen.set(b.name, now)
+    if (!prev) continue
+    if (now.hp !== null && prev.hp !== null && now.hp < prev.hp) want(now.hp <= 0 ? 'death' : 'hurt')
+    if (now.login && !prev.login) want('login')
+    if (now.game && !prev.game) want('spawn')
+    if (now.chat > prev.chat) want('chat')
+  }
+  if (sound) playSound(sound)
+}
+function showSoundToggle() {
+  $('soundToggle').textContent = soundOn ? '🔊' : '🔇'
+}
+$('soundToggle').onclick = () => {
+  soundOn = !soundOn
+  try { localStorage.setItem('bdsbot-sound', soundOn ? 'on' : 'off') } catch (_) {}
+  showSoundToggle()
+  if (soundOn) playSound('click')
+}
+showSoundToggle()
+
+async function refresh() {
+  // 行き先を選んでいる最中は作り直さない(選んだのが戻ってしまう)
+  // (チャット欄は書いている最中も新しいチャットを出したいので、作り直してから書いていた所に戻す)
+  if (composing || document.activeElement?.closest?.('#bots select, #bots input:not([data-chatinput])')) return
+  const typing = document.activeElement?.dataset?.chatinput
+  const caret = typing && document.activeElement.selectionStart
+  try {
+    const scrolls = new Map()
+    for (const pre of document.querySelectorAll('#bots details pre')) {
+      const key = Object.entries(pre.closest('details').dataset).map(kv => kv.join('=')).join()
+      scrolls.set(key, { top: pre.scrollTop, bottom: pre.scrollHeight - pre.scrollTop - pre.clientHeight < 30 })
+    }
+    await refreshServers()
+    const state = await api('GET', '/api/state')
+    playEvents(state)
+    render(state)
+    for (const pre of document.querySelectorAll('#bots details pre')) {
+      const key = Object.entries(pre.closest('details').dataset).map(kv => kv.join('=')).join()
+      const was = scrolls.get(key)
+      pre.scrollTop = !was || was.bottom ? pre.scrollHeight : was.top
+    }
+    const input = typing && document.querySelector(`input[data-chatinput="${CSS.escape(typing)}"]`)
+    if (input) { input.focus(); input.setSelectionRange(caret, caret) }
+  } catch (_) { $('world').textContent = t('noConnection') }
+}
+
+document.addEventListener('click', async e => {
+  const el = e.target
+  if (el.dataset.bds) {
+    if (el.dataset.bds === 'stop' && !confirm(t('confirmStopBds'))) return
+    el.disabled = true
+    const result = await api('POST', `/api/bds/${el.dataset.bds}`)
+    if (result.error) alert(errorText(result))
+  } else if (el.closest?.('[data-template]')) {
+    // コマンド一覧: 入力欄に入れて、最初の <…> を選ぶ(そのまま打ち変えられる)
+    const btn = el.closest('[data-template]')
+    const input = document.querySelector(`input[data-chatinput="${CSS.escape(btn.dataset.to)}"]`)
+    if (!input) return
+    input.value = btn.dataset.template
+    const chatBox = input.closest('details')
+    if (chatBox && !chatBox.open) { chatBox.open = true; openLogs.add(chatBox.dataset.k) }
+    chatDrafts.set(btn.dataset.to, input.value)
+    input.focus()
+    const m = /<[^>]+>/.exec(input.value)
+    if (m) input.setSelectionRange(m.index, m.index + m[0].length)
+    return
+  } else if (el.dataset.copy) {
+    try { await navigator.clipboard.writeText(el.dataset.copy); el.textContent = t('copied') } catch (_) { prompt('', el.dataset.copy) }
+    return
+  } else if (el.dataset.newcode) {
+    const name = el.dataset.newcode
+    pending.set(name, { kind: 'start', until: Date.now() + 20000 })
+    loginSeen.delete(name)
+    await api('POST', `/api/bots/${encodeURIComponent(name)}/stop`)
+    await new Promise(r => setTimeout(r, 1500))
+    await api('POST', `/api/bots/${encodeURIComponent(name)}/start`, {})
+  } else if (el.dataset.now) {
+    el.disabled = true
+    await sendChat(el.dataset.now, '!cmd now')
+  } else if (el.dataset.start) {
+    el.disabled = true
+    const name = el.dataset.start
+    pending.set(name, { kind: 'start', until: Date.now() + 20000 })
+    const mode = document.querySelector(`select[data-mode="${CSS.escape(name)}"]`)?.value
+    const host = document.querySelector(`input[data-host="${CSS.escape(name)}"]`)?.value
+    const port = document.querySelector(`input[data-port="${CSS.escape(name)}"]`)?.value
+    const friend = document.querySelector(`input[data-friend="${CSS.escape(name)}"]`)?.value
+    const realm = document.querySelector(`input[data-realm="${CSS.escape(name)}"]`)?.value
+    const result = await api('POST', `/api/bots/${encodeURIComponent(name)}/start`, { mode, host, port, friend, realm })
+    if (result.error) { alert(errorText(result)); el.disabled = false; pending.delete(name); return }
+    drafts.delete(name)
+  } else if (el.dataset.savefriends) {
+    const name = el.dataset.savefriends
+    const friendAdd = document.querySelector(`input[data-friendadd="${CSS.escape(name)}"]`)?.value
+    const autoAccept = document.querySelector(`input[data-autoaccept="${CSS.escape(name)}"]`)?.checked
+    const result = await api('POST', `/api/bots/${encodeURIComponent(name)}/friends`, { friendAdd, autoAccept })
+    if (!result.error) friendDrafts.delete(name)
+    alert(result.error ? errorText(result) : t('savedFriends'))
+    return
+  } else if (el.dataset.send) {
+    const name = el.dataset.send
+    const input = document.querySelector(`input[data-chatinput="${CSS.escape(name)}"]`)
+    if (await sendChat(name, input.value)) { input.value = ''; chatDrafts.delete(name) }
+    return
+  } else if (el.dataset.quick) {
+    await sendChat(el.dataset.to, el.dataset.quick)
+    return
+  } else if (el.dataset.worlds) {
+    const name = el.dataset.worlds
+    worldLists.set(name, 'loading')
+    refresh()
+    const result = await api('GET', `/api/bots/${encodeURIComponent(name)}/worlds`)
+    worldLists.set(name, result.error ? { error: errorText(result) } : result)
+  } else if (el.dataset.srvcmd) {
+    await sendChat(el.dataset.srvcmd, el.dataset.cmd)
+    serverAsked.delete(el.dataset.srvcmd)
+    setTimeout(refresh, 1200)
+    return
+  } else if (el.dataset.srvmenu) {
+    const r = await api('POST', `/api/bots/${encodeURIComponent(el.dataset.srvmenu)}/menuopen`, {})
+    if (r.error || r.ok === false) alert(r.error ? errorText(r) : t('srvMenu.' + (r.why || 'noMenuItem')))
+    serverAsked.delete(el.dataset.srvmenu)
+    setTimeout(refresh, 1500)
+    return
+  } else if (el.dataset.formreply) {
+    const n = el.dataset.formreply
+    await api('POST', `/api/bots/${encodeURIComponent(n)}/formreply`, { id: Number(el.dataset.id), index: Number(el.dataset.index) })
+    serverAsked.delete(n)
+    setTimeout(refresh, 1500)
+    return
+  } else if (el.dataset.joinworld) {
+    // 一覧のワールドを押した: 行き先をそのワールドにして、すぐ起動する
+    const name = el.dataset.joinworld
+    el.disabled = true
+    pending.set(name, { kind: 'start', until: Date.now() + 20000 })
+    const result = await api('POST', `/api/bots/${encodeURIComponent(name)}/start`, { mode: 'friend', friend: el.dataset.value, friendKey: el.dataset.key })
+    if (result.error) { alert(errorText(result)); el.disabled = false; pending.delete(name); return }
+    drafts.delete(name)
+    worldLists.delete(name)
+  } else if (el.dataset.stop) {
+    el.disabled = true
+    pending.set(el.dataset.stop, { kind: 'stop', until: Date.now() + 15000 })
+    await api('POST', `/api/bots/${encodeURIComponent(el.dataset.stop)}/stop`)
+  } else if (el.dataset.gtload) {
+    const name = el.dataset.gtload
+    const g = gtState.get(name) || {}
+    gtState.set(name, { ...g, check: 'loading' })
+    refresh()
+    const r = await api('GET', `/api/bots/${encodeURIComponent(name)}/gamertag`)
+    gtState.set(name, { ...g, current: r.current, check: r.error ? { error: gtError(r) } : undefined })
+  } else if (el.dataset.gtcheck) {
+    const name = el.dataset.gtcheck
+    const want = document.querySelector(`input[data-gtinput="${CSS.escape(name)}"]`)?.value.trim() || ''
+    const g = gtState.get(name) || {}
+    gtState.set(name, { ...g, draft: want, check: 'loading' })
+    refresh()
+    const r = await api('GET', `/api/bots/${encodeURIComponent(name)}/gamertag?want=${encodeURIComponent(want)}`)
+    gtState.set(name, { ...g, draft: want, current: r.current || g.current, check: r.error ? { error: gtError(r) } : r })
+  } else if (el.dataset.gtchange) {
+    const name = el.dataset.gtchange
+    const g = gtState.get(name) || {}
+    if (!confirm(t('gtConfirm', { name, gt: el.dataset.gt }))) return
+    el.disabled = true
+    const r = await api('POST', `/api/bots/${encodeURIComponent(name)}/gamertag`, { gamertag: g.draft })
+    if (r.error) { gtState.set(name, { ...g, check: { error: gtError(r) } }); refresh(); return }
+    if (r.paid) { gtState.set(name, { ...g, check: { composed: r.composed, hasFree: false, paidUrl: r.url } }); refresh(); return }
+    gtState.set(name, { current: r.gamertag })
+    alert(t('gtDone', { gt: r.gamertag }))
+  } else if (el.dataset.quiet) {
+    // 💬 チャット オン/オフ: 押すたびに切りかえる(動いていれば、その場で黙る・話す。次に起動しても覚えている)
+    el.disabled = true
+    const result = await api('POST', `/api/bots/${encodeURIComponent(el.dataset.quiet)}/quiet`, { quiet: el.dataset.set === 'on' })
+    if (result.error) alert(errorText(result))
+  } else if (el.dataset.logout) {
+    if (!confirm(t('confirmLogout', { name: el.dataset.logout }))) return
+    await api('POST', `/api/bots/${encodeURIComponent(el.dataset.logout)}/logout`)
+  } else if (el.dataset.skinreset) {
+    if (!confirm(t('confirmSkinReset', { name: el.dataset.skinreset }))) return
+    const result = await api('DELETE', `/api/bots/${encodeURIComponent(el.dataset.skinreset)}/skin`)
+    if (result.error) alert(errorText(result))
+  } else if (el.dataset.remove) {
+    if (!confirm(t('confirmRemove', { name: el.dataset.remove }))) return
+    await api('DELETE', `/api/bots/${encodeURIComponent(el.dataset.remove)}`)
+  } else return
+  setTimeout(refresh, 800)
+})
+// 行き先を変えたら覚えておく(ほかのサーバーなら、アドレスの欄を出す)
+document.addEventListener('change', async e => {
+  // 動き方: すぐ覚えさせる(動いていれば、その場で切りかわる)
+  if (e.target.dataset?.behavior) {
+    const result = await api('POST', `/api/bots/${encodeURIComponent(e.target.dataset.behavior)}/behavior`, { behavior: e.target.value })
+    if (result.error) alert(errorText(result))
+    e.target.blur()
+    return refresh()
+  }
+  // スキン: PNG を選んだらすぐ入れる。細い腕は、入れてあるスキンにすぐ反映(まだなければ、PNG を選ぶときに使う)
+  if (e.target.dataset?.skinfile || e.target.dataset?.skinslim) {
+    const n = e.target.dataset.skinfile || e.target.dataset.skinslim
+    const slim = !!document.querySelector(`input[data-skinslim="${CSS.escape(n)}"]`)?.checked
+    const file = e.target.files?.[0]
+    // (スキンをまだ入れていなければ、覚えておくだけ。画面が作り直されても消えないように)
+    if (e.target.dataset.skinslim && !document.querySelector(`details[data-k="skin:${CSS.escape(n)}"] img.skin`)) { slimDrafts.set(n, slim); return }
+    const png = file && await new Promise(resolve => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result)
+      reader.onerror = () => resolve(null)
+      reader.readAsDataURL(file)
+    })
+    if (e.target.dataset.skinfile && !png) return
+    const result = await api('POST', `/api/bots/${encodeURIComponent(n)}/skin`, png ? { png, slim } : { slim })
+    if (result.error) alert(errorText(result))
+    else if (png) alert(t(result.live ? 'skinSaved' : 'skinSavedNext'))
+    e.target.value = ''
+    return refresh()
+  }
+  // フォロー返し: 押したらすぐ保存(保存を押す前に画面が作り直されて、元に戻っていた)
+  if (e.target.dataset?.autoaccept) {
+    const n = e.target.dataset.autoaccept
+    const friendAdd = document.querySelector(`input[data-friendadd="${CSS.escape(n)}"]`)?.value
+    await api('POST', `/api/bots/${encodeURIComponent(n)}/friends`, { friendAdd, autoAccept: e.target.checked })
+    return refresh()
+  }
+  const name = e.target.dataset?.mode
+  if (!name) return
+  const d = drafts.get(name) || {}
+  drafts.set(name, { host: d.host || '', port: d.port || 19132, friend: d.friend || '', realm: d.realm || '', mode: e.target.value })
+  e.target.blur()
+  refresh()
+})
+// チャット欄: Enter で送る。書きかけは覚えておく
+document.addEventListener('keydown', async e => {
+  const name = e.target.dataset?.chatinput
+  if (!name || e.key !== 'Enter' || e.isComposing) return
+  e.preventDefault()
+  if (await sendChat(name, e.target.value)) { e.target.value = ''; chatDrafts.delete(name) }
+})
+document.addEventListener('input', e => {
+  if (e.target.dataset?.chatinput) { chatDrafts.set(e.target.dataset.chatinput, e.target.value); return }
+  if (e.target.dataset?.friendadd) { friendDrafts.set(e.target.dataset.friendadd, e.target.value); return }
+  if (e.target.dataset?.gtinput) { const n = e.target.dataset.gtinput; gtState.set(n, { ...(gtState.get(n) || {}), draft: e.target.value }); return }
+  const name = e.target.dataset?.host || e.target.dataset?.port || e.target.dataset?.friend || e.target.dataset?.realm
+  if (!name) return
+  const d = drafts.get(name) || { mode: e.target.dataset.friend ? 'friend' : e.target.dataset.realm ? 'realm' : 'remote', host: '', port: 19132, friend: '', realm: '' }
+  if (e.target.dataset.host) d.host = e.target.value; else if (e.target.dataset.port) d.port = e.target.value; else if (e.target.dataset.realm) d.realm = e.target.value; else d.friend = e.target.value
+  drafts.set(name, d)
+})
+// bot を追加: 選んだ行き先に要る欄だけ出し、何をすればよいかを1行で出す
+function showNewMode() {
+  $('newRemote').hidden = $('newMode').value !== 'remote'
+  $('newFriendRow').hidden = $('newMode').value !== 'friend'
+  $('newRealmRow').hidden = $('newMode').value !== 'realm'
+  // (まとめて追加は BDS だけ。ほかはアカウントが1人に1つ要る)
+  $('newCount').hidden = $('newMode').value !== 'bds'
+  $('newModeHelp').textContent = t('modeHelp.' + $('newMode').value)
+}
+$('newMode').addEventListener('change', showNewMode)
+
+document.addEventListener('toggle', e => {
+  const key = e.target.dataset?.k
+  if (key) e.target.open ? openLogs.add(key) : openLogs.delete(key)
+  if (e.target.dataset?.srv && e.target.open) { serverAsked.delete(e.target.dataset.srv); refreshServers().then(refresh) }
+  if (e.target.dataset?.chat && e.target.open) scrollChats()
+  if (e.target.dataset?.log && e.target.open) e.target.querySelector('pre').scrollTop = 1e9
+}, true)
+
+$('add').addEventListener('click', async () => {
+  $('addError').textContent = ''
+  const result = await api('POST', '/api/bots', { name: $('newName').value.trim(), mode: $('newMode').value, host: $('newHost').value.trim(), port: $('newPort').value, friend: $('newFriend').value.trim(), realm: $('newRealm').value.trim(), count: $('newMode').value === 'bds' ? Number($('newCount').value) || 1 : 1 })
+  if (result.error) { $('addError').textContent = errorText(result); return }
+  $('newName').value = ''
+  refresh()
+})
+
+// 言語: 静かな部分を訳して、右上に選ぶ欄を出す。変えたら作り直す
+applyI18n()
+showNewMode()
+document.title = t('title')
+$('langBox').append(languageSelect(() => { document.title = t('title'); refresh() }))
+
+// アプリの中で開いているときだけ: 入っている Minecraft・Java 版のランチャーを開くボタン(中身はいじらず、開くだけ)
+function showGames() {
+  if (!window.BdsApp) return
+  let games = []
+  try { games = JSON.parse(window.BdsApp.games()) } catch (_) {}
+  if (!games.length) return
+  games.sort((a, b) => a.java - b.java || a.label.localeCompare(b.label))
+  $('gamesList').innerHTML = games.map(g => `<a class="open-chat" href="bdsbot://launch?pkg=${encodeURIComponent(g.pkg)}" title="${esc(g.pkg)}">${g.java ? '☕' : '⛏️'} ${esc(g.label)}</a>`).join(' ')
+  $('gamesBox').style.display = ''
+}
+showGames()
+
+// ほかの端末から使う設定(このスマホ・PC で開いたときだけ。ほかの端末からは変えられない)
+async function showRemote(r) {
+  if (location.port !== '8080' && location.hostname !== '127.0.0.1') return
+  r = r || await api('GET', '/api/remote').catch(() => null)
+  if (!r) return
+  $('remoteBox').style.display = ''
+  $('remoteUrls').innerHTML = r.enabled ? r.urls.map(u => `<code>${esc(u)}</code>`).join(' ') : `<span class="muted">${t('remoteDisabled')}</span>`
+  $('remoteOff').style.display = r.enabled ? '' : 'none'
+}
+$('remoteOn').onclick = async () => {
+  const password = $('remotePass').value
+  if (password.length < 6) return alert(t('remoteShort'))
+  $('remotePass').value = ''
+  showRemote(await api('POST', '/api/remote', { password }))
+}
+$('remoteOff').onclick = async () => showRemote(await api('POST', '/api/remote', { password: '' }))
+showRemote()
+
+// チャット欄を開いているときは1秒ごと、ほかは3秒ごとに新しくする
+refresh()
+let lastRefresh = Date.now()
+setInterval(() => {
+  const chatOpen = document.querySelector('details[data-chat][open]')
+  if (Date.now() - lastRefresh < (chatOpen ? 1000 : 3000) - 50) return
+  lastRefresh = Date.now()
+  refresh()
+}, 250)
+</script>
+</body>
+</html>

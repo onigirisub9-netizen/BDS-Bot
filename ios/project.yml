@@ -1,0 +1,30 @@
+# XcodeGen の設定(GitHub Actions の Mac で xcodegen → xcodebuild。署名は ESign・Sideloadly で)
+name: BDSBot
+options:
+  bundleIdPrefix: jp.bdsbot
+  deploymentTarget:
+    iOS: "14.0"
+targets:
+  BDSBot:
+    type: application
+    platform: iOS
+    sources:
+      - path: BDSBot
+      - path: nodejs-project
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - framework: NodeMobile.xcframework
+        embed: true
+    settings:
+      base:
+        PRODUCT_NAME: BDSBot
+        PRODUCT_BUNDLE_IDENTIFIER: jp.bdsbot.app
+        INFOPLIST_FILE: BDSBot/Info.plist
+        TARGETED_DEVICE_FAMILY: "1,2"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ENABLE_BITCODE: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""

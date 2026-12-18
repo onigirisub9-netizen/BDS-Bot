@@ -1,0 +1,12 @@
+{
+  "name": "ネザーポータル",
+  "description": "黒曜石10個の枠。隅は丸石(上の段を置く足がかり)。建てたら火打石と打ち金で火をつける",
+  "palette": { "O": "obsidian", "C": "cobblestone" },
+  "layers": [
+    ["COOC"],
+    ["O__O"],
+    ["O__O"],
+    ["O__O"],
+    ["COOC"]
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "BDS Bot アドオン",
+    "description": "ワールドの中に bot(偽プレイヤー)を出して、チャットの !bot で動かす。ワールドの「ベータ API」を ON にして使う",
+    "uuid": "7ca6c9c8-23e0-4263-a61d-30f1f0678b4c",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      26,
+      60
+    ]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "978ceaa9-4ede-48bc-9020-6dd662e3c5ac",
+      "version": [
+        1,
+        0,
+        0
+      ],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.12.0-beta"
+    },
+    {
+      "module_name": "@minecraft/server-gametest",
+      "version": "1.0.0-beta"
+    }
+  ]
+}

@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自作サーバー</title>
+<link rel="apple-touch-icon" href="/icon.png">
+<style>
+  :root { --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #667085; --line: #e3e6eb; --accent: #2f6fde; --accent-text: #fff; --ok: #1a8f4c; --warn: #b26a00; --bad: #c4362c; --code: #eef2fb; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14171c; --card: #1d2128; --text: #e7eaf0; --muted: #98a1b2; --line: #2c323c; --accent: #5b8ff0; --accent-text: #0d1117; --ok: #4cc584; --warn: #e3a33b; --bad: #f0706a; --code: #222b3b; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 4px 0 16px; }
+  h2 { font-size: 15px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .muted { color: var(--muted); }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--warn); }
+  .dot.on { background: var(--ok); } .dot.off { background: var(--bad); }
+  input, select, button { font: inherit; border-radius: 8px; border: 1px solid var(--line); padding: 8px 12px; background: var(--card); color: var(--text); min-height: 40px; }
+  input { min-width: 0; }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button.danger { color: var(--bad); }
+  button.small { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center; }
+  .grid label { color: var(--muted); font-size: 14px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
+  .checks label { display: flex; gap: 6px; align-items: center; font-size: 14px; }
+  .checks input { min-height: auto; }
+  pre { margin: 8px 0 0; background: var(--code); border-radius: 8px; padding: 8px 10px; font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; height: 260px; overflow: auto; }
+  .player { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-top: 8px; background: var(--bg); }
+  .addr { font: 700 17px/1.4 ui-monospace, Menlo, monospace; }
+  .note { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  .error { color: var(--bad); font-size: 14px; min-height: 1em; }
+  a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row" style="justify-content:space-between"><h1>🖥️ 自作サーバー</h1><a href="/">← bot の管理</a></div>
+
+  <section>
+    <h2>状態</h2>
+    <div class="row" style="justify-content:space-between">
+      <span id="state"><span class="dot off"></span>止まっています</span>
+      <span class="row"><button id="startBtn" class="primary">▶ 起動</button><button id="stopBtn" class="danger" hidden>■ 止める</button></span>
+    </div>
+    <div id="join" class="note"></div>
+    <div class="error" id="err"></div>
+  </section>
+
+  <section>
+    <h2>入っている人</h2>
+    <div id="players" class="muted">だれもいません</div>
+  </section>
+
+  <section>
+    <h2>🧩 プラグイン</h2>
+    <div id="pluginList" class="muted"></div>
+    <p class="note">プラグイン(JavaScript)は <code id="pluginDir"></code> に置きます。1つのプラグインが Java 版の人にも統合版の人にも効きます。書き方は同じフォルダの README.txt にあります。</p>
+    <div class="row" style="margin-top:6px"><button class="small" data-cmd="reload">🔄 プラグインを読み直す</button></div>
+  </section>
+
+  <section>
+    <h2>📦 アドオン・mod</h2>
+    <div id="addonList" class="muted">入っていません</div>
+    <p class="note">統合版のアドオン(.mcpack .mcaddon .zip)と Java 版の mod(.jar)を入れられます。追加のアイテム・ブロック・モブ・レシピ・見た目を使います(Java の mod はデータだけ。動き(プログラム)は動きません)。.js を選ぶとプラグインとして入ります。入れたら、サーバーを起動し直してください。</p>
+    <div class="row" style="margin-top:6px"><label class="small" style="cursor:pointer"><input type="file" id="addonFile" multiple accept=".mcpack,.mcaddon,.zip,.jar,.js" style="display:none">📥 ファイルを選んで入れる</label><span id="addonMsg" class="muted"></span></div>
+  </section>
+
+  <section>
+    <h2>サーバーの画面</h2>
+    <pre id="log"></pre>
+    <form id="cmdForm" class="row" style="margin-top:8px">
+      <input id="cmd" placeholder="コマンド(例: time set day / gamemode creative 名前 / give 名前 diamond 5)" style="flex:1 1 240px" autocomplete="off">
+      <button class="primary">送る</button>
+    </form>
+    <div class="row" style="margin-top:6px">
+      <button class="small" data-cmd="time set day">☀️ 昼にする</button>
+      <button class="small" data-cmd="time set night">🌙 夜にする</button>
+      <button class="small" data-cmd="list">👥 一覧</button>
+      <button class="small" data-cmd="save">💾 保存</button>
+      <button class="small" data-cmd="help">❔ コマンド</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>設定</h2>
+    <form id="cfg">
+      <div class="grid">
+        <label for="kind">サーバーの種類</label><select id="kind"><option value="mcserver">自作サーバー(JavaScript・Java 版の人も入れる)</option><option value="nukkit">自作 Nukkit(Java・プラグインは .jar)</option><option value="nukkit-mot">自作 Nukkit-MOT(Java・1.21.90〜26.66 のいろいろな版から入れる)</option><option value="pmmp">自作 PMMP(PHP・プラグインは PMMP の書き方)</option></select>
+        <label for="name">サーバーの名前</label><input id="name" maxlength="64">
+        <label for="world">ワールド</label><input id="world" list="worlds" maxlength="32">
+        <label for="port">統合版のポート</label><input id="port" type="number" min="1024" max="65535">
+        <label for="javaPort">Java 版のポート</label><input id="javaPort" type="number" min="1024" max="65535">
+        <label for="gamemode">ゲームモード</label><select id="gamemode"><option value="survival">サバイバル</option><option value="creative">クリエイティブ</option><option value="adventure">アドベンチャー</option></select>
+        <label for="version">統合版の版</label><select id="version"><option value="auto">自動(1.26.60〜1.26.70 のどれでも入れる)</option><option value="1.26.70">1.26.70 だけ</option><option value="1.26.60">1.26.60〜1.26.66 だけ</option></select>
+        <label for="difficulty">難しさ</label><select id="difficulty"><option value="peaceful">ピース</option><option value="easy">イージー</option><option value="normal">ノーマル</option><option value="hard">ハード</option></select>
+        <label for="worldType">地形</label><select id="worldType"><option value="normal">ふつう(丘・森・海・山)</option><option value="flat">フラット</option></select>
+        <label for="seed">シード</label><input id="seed" type="number" placeholder="空ならおまかせ">
+        <label for="maxPlayers">最大人数</label><input id="maxPlayers" type="number" min="1" max="100">
+        <label for="viewDistance">見える距離(チャンク)</label><input id="viewDistance" type="number" min="2" max="16">
+        <label for="ops">OP(コマンドを使える人)</label><input id="ops" placeholder="名前をカンマで区切る">
+        <label for="whitelist">許可リスト</label><input id="whitelist" placeholder="空なら誰でも入れる">
+      </div>
+      <datalist id="worlds"></datalist>
+      <div class="checks">
+        <label><input type="checkbox" id="lan">同じ Wi-Fi の「フレンド」タブに出す</label>
+        <label><input type="checkbox" id="raknet">「サーバー」タブから IP で入れる</label>
+        <label><input type="checkbox" id="java">Java 版(26.1)の人も入れる</label>
+        <label><input type="checkbox" id="javaOnlineMode">Java は正規のアカウントの人だけ</label>
+        <label><input type="checkbox" id="plugins">プラグインを使う</label>
+        <label><input type="checkbox" id="onlineMode">Xbox にログインした人だけ</label>
+        <label><input type="checkbox" id="offlineOps">アカウントなしの人も OP にする(名前はだれでも名乗れます。自分だけの所で)</label>
+        <label><input type="checkbox" id="pvp">PvP</label>
+        <label><input type="checkbox" id="keepInventory">死んでも持ち物が消えない</label>
+        <label><input type="checkbox" id="mobs">モブ(動物・敵)を出す</label>
+        <label><input type="checkbox" id="daylightCycle">昼と夜が回る</label>
+      </div>
+      <p class="note">自作 Nukkit・Nukkit-MOT・PMMP は、アプリ(APK)と Windows 版ではそのまま動きます(Java・PHP が中に入っています)。Linux 版は Java が入っていて、自作 PMMP だけ PHP(apt install php-cli)が要ります。Termux 版は setup-termux.sh が入れます。この3つは統合版の人だけが入れます(Java 版の人・LAN の「フレンド」タブは、自作サーバー(JavaScript)だけ)。プラグインは種類ごとのフォルダ mcserver-data/<種類>/plugins/ に置きます。<br>シード・地形は、新しいワールドを作るときだけ使われます(すでにあるワールドは変わりません)。<br>「Xbox にログインした人だけ」を切ると、アカウントなしの bot も入れます。そのときも OP になれるのは Xbox で入った人だけです。許可リストも、アカウントなしの人には名前でしか確かめられません。</p>
+      <div class="row" style="margin-top:8px"><button class="primary">保存</button><span id="saved" class="muted"></span></div>
+    </form>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+// アドオン・mod・プラグインのファイルを送る
+async function uploadFiles(files) {
+  for (const f of files) {
+    $('addonMsg').textContent = ' ' + f.name + ' を送っています…'
+    const r = await fetch('/api/mcserver/upload?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Bot-UI': '1' }, body: f }).then(x => x.json()).catch(e => ({ error: e.message }))
+    $('addonMsg').textContent = r.ok ? ' ✅ ' + r.saved + ' を入れました' + (r.restart ? '(止めて起動し直すと使われます)' : '') : ' ❌ ' + (r.error || '送れませんでした')
+  }
+  refresh()
+}
+document.addEventListener('change', e => { if (e.target.id === 'addonFile' && e.target.files.length) { uploadFiles([...e.target.files]); e.target.value = '' } })
+document.addEventListener('click', async e => {
+  const name = e.target?.dataset?.rm
+  if (!name) return
+  if (!confirm(name + ' を消しますか?')) return
+  const r = await api('POST', '/api/mcserver/remove', { name })
+  $('addonMsg').textContent = r.ok ? ' 🗑️ ' + name + ' を消しました' + (r.restart ? '(止めて起動し直すと外れます)' : '') : ' ❌ ' + (r.error || '')
+  refresh()
+})
+const api = (method, url, body) => fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Bot-UI': '1' }, body: body && JSON.stringify(body) }).then(r => r.json())
+const MODES = { survival: 'サバイバル', creative: 'クリエイティブ', adventure: 'アドベンチャー', spectator: 'スペクテイター' }
+let state = null
+let formFilled = false
+let logStick = true
+
+let initial = {} // 欄を埋めたときの値(保存では、変えた項目だけ送る。ゲームの中の /op・/deop を古い一覧で戻さない)
+function formValues() {
+  const v = {}
+  for (const k of ['kind', 'name', 'world', 'port', 'javaPort', 'gamemode', 'difficulty', 'version', 'worldType', 'seed', 'maxPlayers', 'viewDistance', 'ops', 'whitelist']) v[k] = $(k).value
+  for (const k of ['lan', 'raknet', 'java', 'javaOnlineMode', 'plugins', 'onlineMode', 'offlineOps', 'pvp', 'keepInventory', 'daylightCycle', 'mobs']) v[k] = $(k).checked
+  return v
+}
+function fillForm(c) {
+  for (const k of ['kind', 'name', 'world', 'port', 'javaPort', 'gamemode', 'difficulty', 'worldType', 'maxPlayers', 'viewDistance']) $(k).value = c[k] ?? ''
+  $('version').value = c.version || 'auto'
+  $('seed').value = c.seed ?? ''
+  $('ops').value = (Array.isArray(c.ops) ? c.ops : []).join(', ')
+  $('whitelist').value = (Array.isArray(c.whitelist) ? c.whitelist : []).join(', ')
+  for (const k of ['lan', 'raknet', 'java', 'javaOnlineMode', 'onlineMode', 'offlineOps', 'pvp', 'keepInventory']) $(k).checked = !!c[k]
+  $('mobs').checked = c.mobs !== false
+  $('daylightCycle').checked = c.daylightCycle !== false
+  $('plugins').checked = c.plugins !== false
+  initial = formValues()
+}
+
+// コマンドに入れる名前(空白を含むゲーマータグは "..." で囲む)
+const q = name => (/\s/.test(name) ? '"' + name + '"' : name)
+
+function render() {
+  const s = state
+  const live = s.status
+  // (動いている間は、動いているサーバーが本当に使っている設定で入り方を出す。保存しただけの設定は次の起動から)
+  const c = live ? { ...s.config, port: live.port, raknet: live.raknet, lan: live.lan, java: live.java, javaPort: live.javaPort, name: live.motd || live.name } : s.config
+  $('state').innerHTML = s.stopping ? '<span class="dot"></span>止めています…' : s.running
+    ? (live ? '<span class="dot on"></span>動いています(' + esc(live.world) + '・シード ' + esc(live.seed) + '・時刻 ' + esc(live.time) + ')' : '<span class="dot"></span>起動しています…')
+    : '<span class="dot off"></span>止まっています'
+  $('startBtn').hidden = s.running || s.stopping
+  $('stopBtn').hidden = !s.running
+  const lines = []
+  if (c.raknet) lines.push('「サーバー」タブで「サーバーを追加」: ' + (s.addresses.length ? s.addresses.map(a => '<span class="addr">' + esc(a) + '</span>').join(' / ') : 'この端末の IP') + ' ポート <span class="addr">' + esc(c.port) + '</span>(同じ端末なら 127.0.0.1)')
+  if (c.java) lines.push('Java 版 26.1 の「マルチプレイ」→「サーバーを追加」: ' + (s.addresses.length ? s.addresses.map(a => '<span class="addr">' + esc(a) + ':' + esc(c.javaPort) + '</span>').join(' / ') : 'この端末の IP:' + esc(c.javaPort)) + '(同じ端末なら localhost:' + esc(c.javaPort) + ')')
+  if (c.lan) lines.push('同じ Wi-Fi なら「フレンド」タブの LAN に「' + esc(c.name) + '」が出ます')
+  $('join').innerHTML = lines.join('<br>')
+  const players = live?.players || []
+  $('players').innerHTML = players.length ? players.map(p => '<div class="player"><div class="row" style="justify-content:space-between"><b>' + (p.edition === 'java' ? '☕ ' : '📱 ') + '</b><b>' + esc(p.name) + (p.op ? ' 👑' : '') + '</b><span class="muted">' + esc(MODES[p.gamemode] || p.gamemode) + '・❤️ ' + esc(p.health) + '・' + esc(p.pos.x) + ', ' + esc(p.pos.y) + ', ' + esc(p.pos.z) + '・' + esc(p.via) + '</span></div>' +
+    '<div class="row" style="margin-top:4px">' +
+    '<button class="small" data-cmd="gamemode ' + (p.gamemode === 'creative' ? 'survival' : 'creative') + ' ' + esc(q(p.name)) + '">' + (p.gamemode === 'creative' ? '⛏️ サバイバルに' : '🎨 クリエイティブに') + '</button>' +
+    (p.op ? '<button class="small" data-cmd="deop ' + esc(q(p.name)) + '">OP を外す</button>' : '<button class="small" data-cmd="op ' + esc(q(p.name)) + '">👑 OP にする</button>') +
+    '<button class="small" data-cmd="spawn ' + esc(q(p.name)) + '">🏠 出現地点へ</button>' +
+    '<button class="small danger" data-kick="' + esc(p.name) + '">追い出す</button></div></div>').join('') : 'だれもいません'
+  const log = $('log')
+  const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20
+  log.textContent = s.log
+  if (atBottom || logStick) { log.scrollTop = log.scrollHeight; logStick = false }
+  const plugins = live?.plugins
+  $('pluginDir').textContent = s.pluginDir || ''
+  const addons = s.addonFiles || []
+  $('addonList').innerHTML = addons.length ? addons.map(f => '<div>📦 <b>' + esc(f) + '</b> <button class="small" data-rm="' + esc(f) + '">消す</button></div>').join('') : '入っていません'
+  $('pluginList').innerHTML = plugins ? (plugins.length ? plugins.map(x => '<div>' + (x.error ? '❌ ' : '✅ ') + '<b>' + esc(x.name) + '</b>' + (x.error ? ' <span class="muted">' + esc(x.error) + '</span>' : (x.commands.length ? ' <span class="muted">/' + x.commands.map(esc).join(' /') + '</span>' : '')) + '</div>').join('') : '入っていません') : (s.pluginFiles?.length ? 'ファイル: ' + s.pluginFiles.map(esc).join(', ') + '(起動すると読み込みます)' : '入っていません')
+  $('worlds').innerHTML = s.worlds.map(w => '<option value="' + esc(w) + '">').join('')
+  // (設定の欄は、保存してある設定で埋める。動いている間の値で埋めると、保存した次の起動用の値を戻してしまう)
+  if (!formFilled) { fillForm(s.config); formFilled = true }
+  if (s.configError) $('err').textContent = s.configError
+}
+
+async function refresh() {
+  try { $('err').textContent = ''; state = await api('GET', '/api/mcserver'); render() } catch (e) { $('err').textContent = '管理画面とつながりません' }
+}
+
+async function command(line) {
+  const r = await api('POST', '/api/mcserver/cmd', { line })
+  if (r.error) $('err').textContent = r.error === 'not running' ? 'サーバーが動いていません' : r.error
+  setTimeout(refresh, 400)
+}
+
+$('startBtn').onclick = async () => {
+  $('startBtn').disabled = true
+  try {
+    const r = await api('POST', '/api/mcserver/start')
+    if (r.error) $('err').textContent = r.error === 'stopping' ? '止まりきるまで待ってください' : r.error
+    logStick = true
+  } catch (_) { $('err').textContent = '管理画面とつながりません' } finally {
+    setTimeout(() => { $('startBtn').disabled = false; refresh() }, 800)
+  }
+}
+$('stopBtn').onclick = async () => { if (!confirm('サーバーを止めますか?(保存してから止めます。入っている人は外に出されます)')) return; await api('POST', '/api/mcserver/stop'); setTimeout(refresh, 1500) }
+$('cmdForm').onsubmit = e => { e.preventDefault(); const line = $('cmd').value.trim(); if (!line) return; $('cmd').value = ''; logStick = true; command(line) }
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-cmd],[data-kick]')
+  if (!el) return
+  if (el.dataset.kick) { if (confirm(el.dataset.kick + ' を追い出しますか?')) command('kick ' + q(el.dataset.kick)); return }
+  logStick = true
+  command(el.dataset.cmd)
+})
+$('cfg').onsubmit = async e => {
+  e.preventDefault()
+  const now = formValues()
+  const body = {}
+  for (const k of Object.keys(now)) if (now[k] !== initial[k]) body[k] = now[k]
+  if (!Object.keys(body).length) { $('saved').textContent = '変えた所はありません'; return setTimeout(() => { $('saved').textContent = '' }, 3000) }
+  // (保存している間は欄を触れないようにする: 返事で欄を埋め直すとき、その間の変更を消さない)
+  const fields = $('cfg').querySelectorAll('input,select,button')
+  fields.forEach(el => { el.disabled = true })
+  let r
+  try { r = await api('POST', '/api/mcserver/config', body) } catch (_) { r = { error: '管理画面とつながりません' } } finally { fields.forEach(el => { el.disabled = false }) }
+  if (r.ok) { fillForm(r.config); $('saved').textContent = r.restart ? '保存しました。止めて起動し直すと使われます' : '保存しました' } else $('saved').textContent = '保存できませんでした: ' + (r.error || '')
+  setTimeout(() => { $('saved').textContent = '' }, 5000)
+}
+refresh()
+setInterval(refresh, 2000)
+</script>
+</body>
+</html>

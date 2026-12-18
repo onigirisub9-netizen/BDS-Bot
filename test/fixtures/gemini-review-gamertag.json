@@ -1,0 +1,90 @@
+{
+ "claude": [
+  {
+   "file": "src/core/gamertag.js",
+   "line": 62,
+   "severity": "medium",
+   "title": "same の判定が composedGamertag だけを見ている",
+   "detail": "reserve の返事に composedGamertag が無いと '' と比べるので、今と同じ名前でも same=false になり、変える呼び出しまで進む。61行で作った composed と比べるべき"
+  },
+  {
+   "file": "src/core/gamertag.js",
+   "line": 80,
+   "severity": "medium",
+   "title": "変えた直後の current() が古い名前を返すと、古い名前を新しい名前として返す",
+   "detail": "プロフィールは反映が遅れることがある。after.unique が古い名前でも ok:true・gamertag=古い名前になり、管理画面が「変わらなかった」ように見える。after.unique が before と同じなら p.composed を返すべき"
+  },
+  {
+   "file": "src/core/gamertag.js",
+   "line": 57,
+   "severity": "low",
+   "title": "reserve の返事に gamertag が無いときを見ていない",
+   "detail": "想定外の返事(200 だが空)だと tag.gamertag が undefined のまま下見・変更に送られ、composed が 'undefined' になる"
+  },
+  {
+   "file": "src/core/gamertag.js",
+   "line": 56,
+   "severity": "low",
+   "title": "xuid が空でも reservationId に '' を送る",
+   "detail": "settings の返事に id が無いと reservationId が空文字のまま進む。先に止めて分かるエラーにしたほうがよい"
+  },
+  {
+   "file": "src/core/gamertag.js",
+   "line": 29,
+   "severity": "low",
+   "title": "長さの上限 15 は新しいゲーマータグ(12文字)より長い",
+   "detail": "13〜15文字は形の確認を通って Xbox の 400 で断られる。動きは壊れないが、案内が分かりにくい"
+  }
+ ],
+ "gemini": [
+  {
+   "file": "src/core/gamertag.js",
+   "line": 56,
+   "severity": "high",
+   "title": "現在のゲーマータグとの同一性チェックが予約(RESERVE)後にあるため意図しないタグ変更や誤エラーが発生する",
+   "detail": "現在と同じ名前を指定した場合に現在名との比較前に RESERVE を呼ぶため、Xboxが重複と判断して不要なサフィックス(#1234等)を付けて予約してしまいます。これにより same 判定が false になり、change 実行時に意図しない名前に変更されて無料枠を浪費します。RESERVE を呼ぶ前に want と現在の名前を比較して同一なら中断するように修正してください。"
+  },
+  {
+   "file": "src/core/gamertag.js",
+   "line": 48,
+   "severity": "high",
+   "title": "有料アカウントでの下見(preview)時に発生する HTTP 402 が未処理のためシステムエラーとして落ちる",
+   "detail": "無料枠のない有料アカウントで preview: true を送ると HTTP 402 が返りますが、xboxMessage で 402 が処理されず gtFailed としてスローされます。このため change() 内の 402 ハンドリングや paid 案内が機能せず、単なる通信失敗として異常終了します。xboxMessage で 402 を適切に変換するか preview 内で有料判定として処理してください。"
+  },
+  {
+   "file": "src/core/gamertag.js",
+   "line": 58,
+   "severity": "high",
+   "title": "useLegacyEntitlement: false の固定により初回無料枠が適用されず有料扱いになる",
+   "detail": "Xbox API (contractVersion: 6) で初回無料変更権を行使するには useLegacyEntitlement: true を渡す必要があります。false に固定されているため、無料権利を持つアカウントでも無料枠が適用されず 402 エラーになるか有料扱いになります。無料変更を行う際は true を渡すように修正してください。"
+  },
+  {
+   "file": "src/core/gamertag.js",
+   "line": 62,
+   "severity": "medium",
+   "title": "same の判定でフォールバック後の composed を使用していないため誤判定が発生する",
+   "detail": "61行目で composed をフォールバック生成しているにもかかわらず、62行目の same では (r.composedGamertag || '') と比較しています。APIレスポンスに composedGamertag が含まれずサフィックスのみ返った場合、左辺が空文字になり現在名と一致していても same が常に false になります。composed 変数と比較するように修正してください。"
+  },
+  {
+   "file": "src/core/gamertag.js",
+   "line": 70,
+   "severity": "medium",
+   "title": "change() 内で preview() を再度呼び出す設計による二重予約と 409 エラーのリスク",
+   "detail": "下見(preview)後に変更(change)を呼ぶ運用の場合、change 内で再度 RESERVE が呼ばれます。短時間に同一名前を再予約すると自身が押さえた予約と衝突して 409 Conflict (gtTaken) になるリスクがあります。change が preview の結果オブジェクトを受け取り、再予約をスキップできるように修正してください。"
+  },
+  {
+   "file": "src/core/gamertag.js",
+   "line": 44,
+   "severity": "low",
+   "title": "エラーボディがオブジェクトの場合に String(err.body) が [object Object] となり詳細情報が消失する",
+   "detail": "err.body がパース済みオブジェクトの場合、String(err.body) が [object Object] に変換され、Xbox から返された具体的な拒絶理由が失われます。typeof err.body === 'object' の場合は JSON.stringify を使用するなどして詳細を保持してください。"
+  },
+  {
+   "file": "src/core/gamertag.js",
+   "line": 38,
+   "severity": "low",
+   "title": "XUID の取得失敗時に空文字列のまま予約・変更 API が呼ばれる",
+   "detail": "current() で user.id が取得できなかった場合、xuid が空文字のまま reservationId に渡され、後続の RESERVE や CHANGE が不正リクエスト(400)で失敗します。xuid が空の場合は事前にエラーをスローしてください。"
+  }
+ ]
+}

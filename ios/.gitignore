@@ -1,0 +1,6 @@
+nodejs-project/
+NodeMobile.xcframework/
+BDSBot.xcodeproj/
+build/
+Payload/
+*.ipa

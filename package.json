@@ -1,0 +1,32 @@
+{
+  "name": "bedrock-bot",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node test/syntax.js && node test/version.js && node test/old-versions.js && node test/addon.js && node test/forms.js && node test/ddui.js && node test/mcserver.js && node test/team.js && node test/survival.js && node test/packets.js && node test/raknet.js && node test/chat-lang.js && node test/stairs.js && node test/physics.js && node test/scan.js && node test/i18n.js && node test/app.js && node test/wsserver.js && node test/wsclient.js && node test/friend.js && node test/bridge.js && node test/snappy.js && node test/tree.js && node test/parkour.js && node test/skin.js && node test/break.js && node test/combat.js && node test/cpvp.js && node test/place.js && node test/mesher.js && node test/aim.js && node test/login-device.js && node test/gamertag.js && node test/music.js && node test/web-security.js",
+    "test:live": "node test/live.js",
+    "test:pit": "node test/pit.js",
+    "test:drowned": "node test/drowned.js",
+    "test:emergency": "node test/emergency.js",
+    "web": "node web.js",
+    "test:mcserver": "node test/mcserver-live.js",
+    "test:crossplay": "node test/mcserver-crossplay.js",
+    "test:java263": "node test/mcserver-java263.js",
+    "test:movement": "node test/mcserver-movement.js"
+  },
+  "keywords": [],
+  "author": "sifkgkgk",
+  "license": "MIT",
+  "dependencies": {
+    "bedrock-protocol": "^3.61.0",
+    "minecraft-data": "^3.119.0",
+    "minecraft-protocol": "^1.68.0",
+    "prismarine-chunk": "^1.41.0",
+    "prismarine-registry": "^1.12.0",
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "javascript-obfuscator": "^4.2.2"
+  }
+}

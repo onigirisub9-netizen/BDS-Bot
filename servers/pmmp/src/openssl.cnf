@@ -1,0 +1,3 @@
+# 自作 PMMP が鍵を作るときの OpenSSL の設定(中身は空でよい。Android のアプリの中など、ふつうの設定ファイルが読めない所で使う)
+openssl_conf = default_conf
+[default_conf]

@@ -1,0 +1,12 @@
+{
+  "name": "倉庫",
+  "description": "5x5 の板材の小屋(高さ3)。入口つき。中にチェストを並べる用",
+  "palette": { "P": "oak_planks", "L": "oak_log", "#": "cobblestone" },
+  "layers": [
+    ["#####", "#####", "#####", "#####", "#####"],
+    ["LPPPL", "P   P", "P   P", "P   P", "LP PL"],
+    ["LPPPL", "P   P", "P   P", "P   P", "LP PL"],
+    ["LPPPL", "P   P", "P   P", "P   P", "LPPPL"],
+    ["PPPPP", "PPPPP", "PPPPP", "PPPPP", "PPPPP"]
+  ]
+}

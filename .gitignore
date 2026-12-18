@@ -1,0 +1,39 @@
+node_modules/
+*.log
+team/
+auth/
+bots.json
+watch.log
+android/build/
+android/release.jks
+android/release.pass
+*.idsig
+ui-lang
+windows/build/
+linux/build/
+bridge-*.json
+running.json
+*.status.json
+# bot が動いたときに書く記録・ログ(GitHub に出さない)
+*.out
+state-*.json
+*.commands.json
+*.places.json
+behavior-*.json
+bot.conf
+.env
+.env.*
+*.sock
+state-backup/
+skins/
+songs/
+# 自作サーバーのワールド・設定・ログ(mcserver/ が書く)
+mcserver-data/
+# 自作 Nukkit の組み立てた物(bash servers/nukkit/build.sh で作る)
+servers/nukkit/build/
+servers/nukkit/example-plugin/build/
+servers/nukkit/test/expected.txt
+termux/build/
+# 持ち主の名前(手元だけ)
+owners.txt
+windows/launcher/*.o
