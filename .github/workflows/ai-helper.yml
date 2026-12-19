@@ -1,0 +1,66 @@
+# 専用サポート AI: 新しい Issue・Discussion・サイトのコメントに、AI(Claude)が最初の返事を書く
+# - 返事を書くだけ。コードは変えない(コードを直すのは claude.yml で、作者が頼んだときだけ)
+# - 使うには Settings → Secrets → Actions に ANTHROPIC_API_KEY を入れる(無ければ何もしない)
+name: AI helper
+on:
+  issues:
+    types: [opened]
+  discussion:
+    types: [created]
+  discussion_comment:
+    types: [created]
+permissions:
+  contents: read
+  issues: write
+  discussions: write
+concurrency:
+  group: ai-helper-${{ github.event.issue.number || github.event.discussion.number }}
+jobs:
+  reply:
+    if: >-
+      github.event.sender.type != 'Bot' &&
+      !(github.event_name == 'issues' && github.event.issue.user.type == 'Bot')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: 鍵がなければ止める
+        id: key
+        run: if [ -n "$ANTHROPIC_API_KEY" ]; then echo ok=1 >> "$GITHUB_OUTPUT"; fi
+      - if: steps.key.outputs.ok
+        uses: actions/checkout@v4
+      - if: steps.key.outputs.ok
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.key.outputs.ok
+        run: npm install --no-save --no-package-lock @anthropic-ai/sdk
+      - if: steps.key.outputs.ok
+        id: ai
+        env:
+          KIND: ${{ github.event_name == 'issues' && 'issue' || 'discussion' }}
+          TITLE: ${{ github.event.issue.title || github.event.discussion.title }}
+          BODY: ${{ github.event.comment.body || github.event.issue.body || github.event.discussion.body }}
+        run: node tools/ai-helper.mjs > reply.md
+      - if: steps.key.outputs.ok
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs')
+            const text = fs.readFileSync('reply.md', 'utf8').trim()
+            if (!text) return
+            const p = context.payload
+            if (context.eventName === 'issues') {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: p.issue.number, body: text })
+              return
+            }
+            // Discussions: コメントへの返事はそのスレッドに、新しい Discussion には直接
+            const replyTo = p.comment ? (p.comment.parent_id ? null : p.comment.node_id) : null
+            let parent = replyTo
+            if (p.comment && p.comment.parent_id) {
+              const q = await github.graphql('query($id:ID!){node(id:$id){... on DiscussionComment{replyTo{id}}}}', { id: p.comment.node_id })
+              parent = q.node && q.node.replyTo ? q.node.replyTo.id : null
+            }
+            await github.graphql('mutation($d:ID!,$b:String!,$r:ID){addDiscussionComment(input:{discussionId:$d,body:$b,replyToId:$r}){comment{id}}}',
+              { d: p.discussion.node_id, b: text, r: parent })

@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@v7
+        env:
+          HAS_AI: ${{ secrets.ANTHROPIC_API_KEY != '' }}
         with:
           script: |
             const i = context.payload.issue
@@ -21,6 +23,6 @@ jobs:
               else labels.add('enhancement')
               await github.rest.issues.addLabels({ ...context.repo, issue_number: i.number, labels: [...labels] })
             }
-            if (i.user.login === context.repo.owner) return
+            if (i.user.login === context.repo.owner || process.env.HAS_AI === 'true') return
             await github.rest.issues.createComment({ ...context.repo, issue_number: i.number, body:
               'ありがとうございます。受け付けました。作者が見て、対応するものは AI(Claude)に作業を頼みます。進み具合はこのページに出ます。\n\nThanks! The maintainer will review this; accepted items are handed to an AI agent (Claude) and the fix arrives as a pull request.' })
