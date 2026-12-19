@@ -9,6 +9,20 @@
 
 const selector = require('./selector')
 
+// !shape の1手(設計図のしくみで1つずつ置く・消す)。終わったら true
+function shapeStep(b) {
+  const bp = b.survival.blueprints
+  const skills = b.survival.skills
+  if (!bp.job) return true
+  skills.beginTick()
+  if (skills.job) { b.lookAround?.(); return false }
+  if (skills.continueDig()) return false
+  const act = bp.step()
+  if (!bp.job) return true
+  act?.run()
+  return false
+}
+
 const HELP = [
   '<文> チャットで言う(アプリのチャット欄)',
   '!tell <相手:@a/名前> <文> その人に言う',
@@ -20,7 +34,7 @@ const HELP = [
   '!pvp <相手:@e/名前> [sec|death|kill|inf] [回数] 倒すまで戦う(既定 kill 1)',
   '!cpvp <on|off|surround|status|相手:@e/名前> クリスタルPvPモード切替・指定相手とCPvP戦',
   '!pvplevel <dummy|easy|medium|hard|god|hacker|off> [相手:@e/名前] 練習 bot の強さ(剣だけで戦う。相手を付けると、そのままずっと戦う)',
-  '!shape <line|wall|floor|cube|circle|cylinder|sphere|dome|pyramid|cone|slope> <ブロック> [大きさ…] [hollow] 形でまとめて建てる(bot の前に。例: !shape sphere glass 5 hollow)',
+  '!shape <line|wall|floor|cube|circle|cylinder|sphere|dome|pyramid|cone|slope> <ブロック> [大きさ…] [hollow] [mirror] [x3|x3up|x3front] [gap2] 形でまとめて建てる(bot の前に。例: !shape sphere glass 5 hollow・!shape wall stone,andesite*2 5 3 x3・!shape undo で消す)',
 ]
 
 // 日本語の別名は使わない(2026-11 にコマンドを整理した。前の !来て などは消した)
@@ -328,6 +342,31 @@ class Commands {
       // !shape <形> <ブロック> [大きさ…] [hollow]: 直線・壁・球などの形で建てる(shapes.js。置き方は設計図と同じ)
       case 'shape': {
         const { parseShape, buildBlocks } = require('./shapes')
+        // !shape undo: 最後に建てた形を消す(自分が空いている所に置いて、今もそのままのブロックだけ)
+        if (/^(undo|戻す|もどす|消す)$/i.test(args[0] || '')) {
+          const last = (bot.shapeHistory || []).pop()
+          if (!last) return bot.say('消せる形がありません(bot が起動してから建てた物だけ消せます)'), true
+          // 今も自分が置いたままの所だけ、建てる前の物に戻す(空いていた所は空気に。どけた土などは置き直す)
+          const creative = bot.isCreative?.()
+          const mine = []
+          for (const p of last.blocks) {
+            const prev = last.before.get(p.x + ',' + p.y + ',' + p.z)
+            if (prev === undefined || prev === p.name) continue
+            if (bot.survival.world.getBlock(p.x, p.y, p.z)?.name !== p.name) continue
+            const name = !creative && /^(grass_block|podzol|mycelium|grass_path)$/.test(prev) ? 'dirt' : prev
+            mine.push({ x: p.x, y: p.y, z: p.z, name, force: true })
+          }
+          if (!mine.length) return bot.say(`「${last.title}」のブロックは、もう残っていません`), true
+          const title = `消す: ${last.title}`
+          bot.todo.add({
+            label: title,
+            by: sender,
+            start: b => { b.survival.blueprints.startBlocks(title, mine); b.say(`「${last.title}」を消します(${mine.length} ブロック)`) },
+            step: b => shapeStep(b),
+            end: b => { if (b.survival.blueprints.job?.title === title) b.survival.blueprints.job = null }
+          })
+          return true
+        }
         const spec = parseShape(args)
         if (spec.error) return bot.say(spec.error + '\n使い方: ' + HELP[10]), true
         const built = buildBlocks(spec, bot.pos, bot.yaw)
@@ -337,22 +376,19 @@ class Commands {
           label: `形を建てる: ${built.title}`,
           by: sender,
           start: b => {
+            // 元に戻せるように、建てる前の物を覚えておく(空いていた所は 'air'・読めていない所は覚えない = 戻すときもさわらない)
+            const before = new Map()
+            for (const p of built.blocks) {
+              const h = b.survival.world.getBlock(p.x, p.y, p.z)
+              if (h) before.set(p.x + ',' + p.y + ',' + p.z, h.boxes.length === 0 ? 'air' : h.name)
+            }
+            b.shapeHistory = (b.shapeHistory || []).slice(-4)
+            b.shapeHistory.push({ title: built.title, blocks: built.blocks, before })
             info = b.survival.blueprints.startBlocks(built.title, built.blocks)
-            const have = b.inventory.count(n => n === spec.block)
-            b.say(`「${built.title}」を建てます(${info.count} ブロック${b.isCreative?.() ? '' : `・${spec.block} は ${have} 個持っています`})`)
+            const have = Object.keys(info.need).map(n => `${n} ${b.inventory.count(m => m === n)}/${info.need[n]}`).join('・')
+            b.say(`「${built.title}」を建てます(${info.count} ブロック${b.isCreative?.() ? '' : `・持っている数: ${have}`})`)
           },
-          step: b => {
-            const bp = b.survival.blueprints
-            const skills = b.survival.skills
-            if (!bp.job) return true
-            skills.beginTick()
-            if (skills.job) { b.lookAround?.(); return false }
-            if (skills.continueDig()) return false
-            const act = bp.step()
-            if (!bp.job) return true
-            act?.run()
-            return false
-          },
+          step: b => shapeStep(b),
           end: b => { if (b.survival.blueprints.job?.title === built.title) b.survival.blueprints.job = null }
         })
         return true

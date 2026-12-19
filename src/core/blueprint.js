@@ -113,7 +113,7 @@ class Blueprints {
     job.stuckSince = 0
     if (wrong.length === 0) {
       console.log(`🏗️ 「${job.title}」が建った`)
-      this.bot.say(`「${job.title}」を建て終わりました`)
+      this.bot.say(job.title.startsWith('消す: ') ? `「${job.title.slice(4)}」を消し終わりました` : `「${job.title}」を建て終わりました`)
       this.job = null
       return null
     }
@@ -153,7 +153,8 @@ class Blueprints {
     // 中のブロックが置く場所をふさいでいたらどける(自然の物だけ)
     const here = this.world.getBlock(target.x, target.y, target.z)
     if (here && here.boxes.length > 0) {
-      if (!skills.isNatural(target)) {
+      // (force: !shape undo で、自分が建てた物を消すとき)
+      if (!target.force && !skills.isNatural(target)) {
         skills.markUnreachable(target, 600000)
         return { label: `建築: ${job.title}`, run: () => {} }
       }

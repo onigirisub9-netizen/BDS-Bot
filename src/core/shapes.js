@@ -127,55 +127,102 @@ function shapeCells(shape, n, fill) {
   return out
 }
 
-// 引数を読む: <形> <ブロック> [数…] [hollow|full] [at x y z]
-// 返り値: { shape, block, sizes, fill } か { error }
+// ブロックの名前。「stone,andesite*2,glass」のように , でつなぐと混ぜて置く(*数 は混ぜる割合)
+function parseBlocks(t) {
+  const mix = []
+  for (const part of t.toLowerCase().split(',')) {
+    const m = /^(?:minecraft:)?([a-z0-9_]{2,64})(?:\*(\d{1,2}))?$/.exec(part)
+    if (!m) return null
+    mix.push({ name: m[1], weight: Math.max(1, Number(m[2] || 1)) })
+  }
+  return mix.length && mix.length <= 8 ? mix : null
+}
+
+// 引数を読む: <形> <ブロック[,ブロック…]> [数…] [hollow|full] [mirror] [x数[up|front]] [gap数]
+// 返り値: { shape, block, mix, sizes, fill, mirror, array } か { error }
 function parseShape(args) {
   const a = [...args]
   const shape = ALIASES[(a.shift() || '').toLowerCase()]
   if (!shape) return { error: '形: ' + Object.keys(LABEL).join(' / ') }
-  const block = (a.shift() || '').toLowerCase().replace(/^minecraft:/, '')
-  if (!/^[a-z0-9_]{2,64}$/.test(block)) return { error: 'ブロックの名前を書いてください(例: stone・oak_planks・glass)' }
-  let fill = 'full'
+  const mix = parseBlocks(a.shift() || '')
+  if (!mix) return { error: 'ブロックの名前を書いてください(例: stone・oak_planks・glass。混ぜるなら stone,andesite*2)' }
+  let fill = 'full', mirror = false
+  const array = { n: 1, dir: 'right', gap: 1 }
   const nums = []
   while (a.length) {
     const t = a.shift().toLowerCase()
+    let m
     if (/^(hollow|中空|空)$/.test(t)) fill = 'hollow'
     else if (/^(full|filled|詰める)$/.test(t)) fill = 'full'
+    else if (/^(mirror|ミラー|鏡|反転)$/.test(t)) mirror = true
+    else if ((m = /^[x×](\d{1,2})(right|up|front|右|上|前)?$/.exec(t))) {
+      array.n = Math.max(1, Math.min(16, Number(m[1])))
+      array.dir = { 右: 'right', 上: 'up', 前: 'front' }[m[2]] || m[2] || 'right'
+    } else if ((m = /^(?:gap|間)(\d{1,2})$/.exec(t))) array.gap = Math.min(16, Number(m[1]))
     else if (/^\d{1,3}$/.test(t)) nums.push(Number(t))
     else return { error: `わからない言葉: ${t}` }
   }
   const spec = SIZES[shape]
   if (nums.length > spec.length) return { error: `${LABEL[shape]}の数は ${spec.map(s => s[0]).join('・')} です` }
   const sizes = spec.map((s, i) => Math.max(1, Math.min(64, nums[i] ?? s[1])))
-  return { shape, block, sizes, fill }
+  return { shape, block: mix[0].name, mix, sizes, fill, mirror, array }
+}
+
+// 座標から決まる「でたらめ」(同じ場所はいつも同じブロック。やり直しても置き直さない)
+function pick(mix, x, y, z) {
+  if (mix.length === 1) return mix[0].name
+  let h = (x * 73856093) ^ (y * 19349663) ^ (z * 83492791)
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h ^= h >>> 16
+  const total = mix.reduce((s, b) => s + b.weight, 0)
+  let r = (h >>> 0) % total
+  for (const b of mix) { if (r < b.weight) return b.name; r -= b.weight }
+  return mix[0].name
 }
 
 // 置くブロックの絶対座標の一覧。base = 足元、yaw = 向き。
 // 角から始まる形は bot の 2 マス前から右へ、中心のある形は中心を前に置く(bot に重ならないように)
-function buildBlocks({ shape, block, sizes, fill }, base, yaw) {
+//   x3 … 同じ形を右(up: 上・front: 前)へ3つ並べる(間は gap、既定 1 マス)
+//   mirror … 反対側にも同じ形(壁・床などは左にも、球などの中心のある形は後ろにも)
+function buildBlocks(spec, base, yaw) {
+  const { shape, sizes, fill } = spec
+  const mix = spec.mix || [{ name: spec.block, weight: 1 }]
+  const array = spec.array || { n: 1, dir: 'right', gap: 1 }
   const { f, r } = facing(yaw)
   const centered = ['circle', 'cylinder', 'sphere', 'dome', 'pyramid', 'cone'].includes(shape)
   const ahead = centered ? sizes[0] + 2 : 2
-  const ox = Math.floor(base.x) + f[0] * ahead
-  const oy = Math.floor(base.y)
-  const oz = Math.floor(base.z) + f[1] * ahead
+  const bx = Math.floor(base.x), oy = Math.floor(base.y), bz = Math.floor(base.z)
   let cells
+  const tooMany = { error: `ブロックが多すぎます(上限 ${MAX_BLOCKS} 個。小さくするか hollow を付けてください)` }
   try { cells = shapeCells(shape, sizes, fill) } catch (e) {
-    if (e instanceof RangeError) return { error: `ブロックが多すぎます(上限 ${MAX_BLOCKS} 個。小さくするか hollow を付けてください)` }
+    if (e instanceof RangeError) return tooMany
     throw e
   }
+  // 並べる間隔 = 形の大きさ + gap
+  const span = k => { let lo = Infinity, hi = -Infinity; for (const c of cells) { lo = Math.min(lo, c[k]); hi = Math.max(hi, c[k]) } return hi - lo + 1 }
+  const axis = { right: 0, up: 1, front: 2 }[array.dir]
+  const step = span(axis) + array.gap
+  // (u, v, w) は bot から見た右・上・前。w には「前へ ahead マス」を足してある
+  let rel = []
+  for (let i = 0; i < array.n; i++) for (const [u, v, w] of cells) {
+    const d = [0, 0, 0]; d[axis] = i * step
+    rel.push([u + d[0], v + d[1], w + ahead + d[2]])
+  }
+  if (spec.mirror) rel = rel.concat(rel.map(([u, v, w]) => centered ? [u, v, -w] : [-u - 1, v, w]))
+  if (rel.length > MAX_BLOCKS * 2) return tooMany
   const seen = new Set()
   const blocks = []
-  for (const [u, v, w] of cells) {
-    const x = ox + r[0] * u + f[0] * w
-    const z = oz + r[1] * u + f[1] * w
+  for (const [u, v, w] of rel) {
+    const x = bx + r[0] * u + f[0] * w
+    const z = bz + r[1] * u + f[1] * w
     const y = oy + v
     const k = x + ',' + y + ',' + z
     if (seen.has(k)) continue
     seen.add(k)
-    blocks.push({ x, y, z, name: block })
+    blocks.push({ x, y, z, name: pick(mix, x, y, z) })
   }
-  return { blocks, title: `${LABEL[shape]}(${block}・${sizes.join('×')}${fill === 'hollow' ? '・中空' : ''})` }
+  if (blocks.length > MAX_BLOCKS) return tooMany
+  const extra = [fill === 'hollow' ? '中空' : '', array.n > 1 ? `×${array.n}` : '', spec.mirror ? 'ミラー' : ''].filter(Boolean)
+  return { blocks, title: `${LABEL[shape]}(${mix.map(b => b.name).join('+')}・${sizes.join('×')}${extra.map(e => '・' + e).join('')})` }
 }
 
-module.exports = { parseShape, buildBlocks, shapeCells, facing, LABEL, SIZES, MAX_BLOCKS }
+module.exports = { parseShape, parseBlocks, pick, buildBlocks, shapeCells, facing, LABEL, SIZES, MAX_BLOCKS }

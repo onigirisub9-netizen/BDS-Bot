@@ -30,4 +30,22 @@ assert.ok(s.parseShape(['wall', 'stone', 'abc']).error)
 const t = Date.now()
 assert.ok(build(['sphere', 'stone', '64']).error)
 assert.ok(Date.now() - t < 1000)
+// 混ぜる: 割合どおりに近く・同じ場所はいつも同じ
+const mixed = build(['floor', 'stone,glass*3', '10', '10']).blocks
+const glassN = mixed.filter(b => b.name === 'glass').length
+assert.ok(glassN > 55 && glassN < 95, 'glass ' + glassN)
+assert.deepStrictEqual(build(['floor', 'stone,glass*3', '10', '10']).blocks, mixed)
+assert.ok(s.parseShape(['wall', 'stone,,glass']).error)
+assert.ok(s.parseShape(['wall', 'stone*x']).error)
+// 並べる: x3 で3つ・間を1マス空けて右へ
+assert.strictEqual(n(['wall', 'stone', '2', '2', 'x3']), 12)
+const arr = build(['line', 'stone', '1', 'x3']).blocks.map(b => b.x).sort((a, b) => a - b)
+assert.deepStrictEqual(arr, [-4, -2, 0])
+assert.strictEqual(new Set(build(['wall', 'stone', '1', '1', 'x3up']).blocks.map(b => b.y)).size, 3)
+// ミラー: 壁は左にも・球は後ろにも
+assert.strictEqual(n(['wall', 'stone', '3', '2', 'mirror']), 12)
+const msp = build(['sphere', 'stone', '2', 'mirror']).blocks
+assert.ok(Math.min(...msp.map(b => b.z)) < 0 && Math.max(...msp.map(b => b.z)) > 0)
+// 並べた合計も上限を見る
+assert.ok(build(['cube', 'stone', '10', '10', '10', 'x16']).error)
 console.log('✅ 形でまとめて建てる(!shape): 直線・壁・床・直方体・球・ドーム・向き・まちがった入力・大きすぎる形')
