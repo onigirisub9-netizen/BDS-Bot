@@ -20,6 +20,7 @@ const HELP = [
   '!pvp <相手:@e/名前> [sec|death|kill|inf] [回数] 倒すまで戦う(既定 kill 1)',
   '!cpvp <on|off|surround|status|相手:@e/名前> クリスタルPvPモード切替・指定相手とCPvP戦',
   '!pvplevel <dummy|easy|medium|hard|god|hacker|off> [相手:@e/名前] 練習 bot の強さ(剣だけで戦う。相手を付けると、そのままずっと戦う)',
+  '!shape <line|wall|floor|cube|circle|cylinder|sphere|dome|pyramid|cone|slope> <ブロック> [大きさ…] [hollow] 形でまとめて建てる(bot の前に。例: !shape sphere glass 5 hollow)',
 ]
 
 // 日本語の別名は使わない(2026-11 にコマンドを整理した。前の !来て などは消した)
@@ -321,6 +322,39 @@ class Commands {
         bot.say(lv ? `練習 bot の強さを ${lv.name}(${lv.label})にしました${lv.reach < (name === 'hacker' ? 3.5 : lv.reach) ? '(このサーバーでは届く距離を 3.0 までにします)' : ''}` : '練習 bot の強さを off にしました(ふだんの戦い方)')
         // (相手を付けたら、そのままずっと戦う)
         if (args[1] && lv) return this.handle(sender, '!pvp ' + args[1] + ' inf')
+        return true
+      }
+
+      // !shape <形> <ブロック> [大きさ…] [hollow]: 直線・壁・球などの形で建てる(shapes.js。置き方は設計図と同じ)
+      case 'shape': {
+        const { parseShape, buildBlocks } = require('./shapes')
+        const spec = parseShape(args)
+        if (spec.error) return bot.say(spec.error + '\n使い方: ' + HELP[10]), true
+        const built = buildBlocks(spec, bot.pos, bot.yaw)
+        if (built.error) return bot.say(built.error), true
+        let info = null
+        bot.todo.add({
+          label: `形を建てる: ${built.title}`,
+          by: sender,
+          start: b => {
+            info = b.survival.blueprints.startBlocks(built.title, built.blocks)
+            const have = b.inventory.count(n => n === spec.block)
+            b.say(`「${built.title}」を建てます(${info.count} ブロック${b.isCreative?.() ? '' : `・${spec.block} は ${have} 個持っています`})`)
+          },
+          step: b => {
+            const bp = b.survival.blueprints
+            const skills = b.survival.skills
+            if (!bp.job) return true
+            skills.beginTick()
+            if (skills.job) { b.lookAround?.(); return false }
+            if (skills.continueDig()) return false
+            const act = bp.step()
+            if (!bp.job) return true
+            act?.run()
+            return false
+          },
+          end: b => { if (b.survival.blueprints.job?.title === built.title) b.survival.blueprints.job = null }
+        })
         return true
       }
 

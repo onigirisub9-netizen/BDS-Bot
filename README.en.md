@@ -24,6 +24,7 @@ Everything is written in JavaScript (Node.js) and runs on Android, iPhone, iPad,
 - Joins with a Microsoft account: LAN worlds, friends' worlds, Realms, your own BDS
 - Walks, path-finds, mines, builds, fights and does survival chores
 - Controlled with in-game commands (`!come`, `!pvp <name>`, `!pvplevel hard @p` …)
+- Builds shapes for you: `!shape sphere glass 5 hollow` (line, wall, floor, cube, circle, cylinder, sphere, dome, pyramid, cone, slope)
 - Web panel to run many bots at once, in Japanese, English, Simplified Chinese and Korean
 
 ### Home-made server (`mcserver/`)

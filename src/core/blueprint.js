@@ -71,6 +71,14 @@ class Blueprints {
     return { title, count: blocks.length, need }
   }
 
+  // 座標の決まったブロックの一覧から建て始める(!shape)
+  startBlocks(title, blocks) {
+    this.job = { title, blocks: blocks.map(b => ({ ...b })), warned: 0 }
+    const need = {}
+    for (const b of this.job.blocks) if (b.name !== 'air') need[b.name] = (need[b.name] || 0) + 1
+    return { title, count: blocks.length, need }
+  }
+
   // 置く物と持ち物のアイテム名の対応(ブロック名とアイテム名が違う物)
   itemFor(block) {
     if (block === 'torch') return name => name === 'torch'
@@ -128,7 +136,7 @@ class Blueprints {
     job.current = target || null
     if (!target) {
       // 材料が足りない
-      if (Date.now() - job.warned > 60000) {
+      if (!this.bot.isCreative?.() && Date.now() - job.warned > 60000) {
         const missing = {}
         for (const b of remaining) missing[b.name] = (missing[b.name] || 0) + 1
         this.bot.say(`「${job.title}」の材料が足りません: ` + Object.entries(missing).map(([n, c]) => `${n} x${c}`).join(', '))
