@@ -1,0 +1,21 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>リクエスト・バグ報告 — BDS Bot</title><meta name="description" content="Minecraft 統合版の bot と自作サーバー。オープンソース(MIT)。">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><div class="bar"><a class="brand" href="./">⛏️ BDS Bot</a><nav>
+<a href="./">ホーム</a><a href="requests.html" class="on">リクエスト・バグ報告</a><a href="comments.html">コメント</a><a href="https://github.com/onigirisub9-netizen/BDS-Bot">GitHub</a></nav></div></header><main>
+<section class="hero"><h1>リクエスト・バグ報告</h1>
+<p>ほしい機能、直してほしい所、バグを送ってください。送ったものは GitHub の Issue になり、だれでも見られます。</p></section>
+<div class="card"><form id="reqForm">
+<label for="kind">種類</label><select id="kind">
+<option value="bug">🐛 バグ報告</option><option value="feature">💡 ほしい機能・改善</option><option value="question">❓ 質問</option></select>
+<label for="title">タイトル</label><input id="title" required maxlength="120" placeholder="例: Java 26.4 でも入れるようにしてほしい">
+<label for="body">くわしく</label><textarea id="body" placeholder="何をしたら、どうなったか。使っている端末と Minecraft の版も書いてください。"></textarea>
+<label for="env">端末・版(わかれば)</label><input id="env" placeholder="例: iPad / Minecraft 1.26.70 / BDS Bot 2026.12.19">
+<p class="note">送るには GitHub のアカウントが要ります(無料)。ボタンを押すと、書いた内容が入った GitHub の画面が開くので、そこで「Submit」を押してください。<br>パスワード・ログインのコード・メールアドレスなどは書かないでください。セキュリティの問題は <a href="https://github.com/onigirisub9-netizen/BDS-Bot/security/advisories/new">非公開の報告</a> から。</p>
+<div class="row"><button class="btn" type="submit">GitHub で送る</button><a class="btn alt" href="https://discord.gg/WBUmvwWrtU">Discord で話す</a></div>
+</form></div>
+<h2>受け付けたもの</h2>
+<div class="row" style="margin-bottom:10px"><button class="btn alt" data-f="open">対応中</button><button class="btn alt" data-f="closed">終わったもの</button></div>
+<div class="list" id="issues"><p class="note">読み込み中…</p></div>
+<p class="note"><span class="tag ai">AI 対応中</span>が付いたものは、作者が AI(Claude)に作業を頼んだものです。AI が直した内容は Pull Request になり、作者が確かめてから取り込みます。</p></main><footer>BDS Bot — MIT License · 作者 sifkgkgk · <a href="https://discord.gg/WBUmvwWrtU">Discord</a> · <a href="https://github.com/onigirisub9-netizen/BDS-Bot">ソースコード</a><br>Minecraft は Mojang の商標です。これは非公式のツールで、Mojang・Microsoft とは関係ありません。</footer><script src="app.js"></script></body></html>

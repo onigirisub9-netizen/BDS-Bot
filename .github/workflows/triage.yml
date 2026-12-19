@@ -1,0 +1,26 @@
+# 新しい Issue に、受け付けたことを返事する(AI は使わない)
+name: Triage
+on:
+  issues:
+    types: [opened]
+permissions:
+  issues: write
+jobs:
+  welcome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const i = context.payload.issue
+            const t = (i.title + '\n' + (i.body || '')).toLowerCase()
+            const labels = new Set((i.labels || []).map(l => l.name))
+            if (!labels.size) {
+              if (/バグ|落ち|クラッシュ|エラー|入れない|bug|crash|error/.test(t)) labels.add('bug')
+              else if (/\?|？|質問|how|どうやって/.test(t)) labels.add('question')
+              else labels.add('enhancement')
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: i.number, labels: [...labels] })
+            }
+            if (i.user.login === context.repo.owner) return
+            await github.rest.issues.createComment({ ...context.repo, issue_number: i.number, body:
+              'ありがとうございます。受け付けました。作者が見て、対応するものは AI(Claude)に作業を頼みます。進み具合はこのページに出ます。\n\nThanks! The maintainer will review this; accepted items are handed to an AI agent (Claude) and the fix arrives as a pull request.' })

@@ -7,6 +7,8 @@
 
 English | [日本語](README.md)
 
+🌐 **Website:** https://onigirisub9-netizen.github.io/BDS-Bot/ (downloads, requests, bug reports, comments)
+
 A **bot** for Minecraft Bedrock Edition and a **home-made server**, packaged as one app.
 Bedrock and Java Edition players can play together on the server, and it supports add-ons, mods and scripts.
 Everything is written in JavaScript (Node.js) and runs on Android, iPhone, iPad, Mac, Windows, Linux and Termux.

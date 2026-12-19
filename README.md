@@ -7,6 +7,8 @@
 
 [English](README.en.md) | 日本語
 
+🌐 **サイト:** https://onigirisub9-netizen.github.io/BDS-Bot/ (ダウンロード・リクエスト・バグ報告・コメント)
+
 Minecraft 統合版(Bedrock Edition)の **bot** と、**自作サーバー** のアプリです。
 自作サーバーには、統合版と Java 版の人がいっしょに入れます。アドオン・mod・スクリプトにも対応しています。
 すべて JavaScript(Node.js)で書いていて、Android・iPhone・iPad・Mac・Windows・Linux・Termux で動きます。
