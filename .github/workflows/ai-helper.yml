@@ -34,7 +34,7 @@ jobs:
           if [ -n "$ANTHROPIC_API_KEY" ]; then echo ok=1 >> "$GITHUB_OUTPUT"; echo use=claude >> "$GITHUB_OUTPUT"
           elif [ -n "$GROQ_API_KEY" ]; then echo ok=1 >> "$GITHUB_OUTPUT"; echo use=groq >> "$GITHUB_OUTPUT"; fi
       - if: steps.key.outputs.ok
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - if: steps.key.outputs.ok
         uses: actions/setup-node@v4
         with:
