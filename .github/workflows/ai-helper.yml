@@ -1,6 +1,7 @@
 # 専用サポート AI: 新しい Issue・Discussion・サイトのコメントに、AI(Claude)が最初の返事を書く
 # - 返事を書くだけ。コードは変えない(コードを直すのは claude.yml で、作者が頼んだときだけ)
-# - 使うには Settings → Secrets → Actions に ANTHROPIC_API_KEY を入れる(無ければ何もしない)
+# - 使うには Settings → Secrets → Actions に ANTHROPIC_API_KEY(Claude)か GROQ_API_KEY(Groq)を入れる。両方あれば Claude。どちらも無ければ何もしない
+# - Groq のモデルは Settings → Variables → Actions の GROQ_MODEL で変えられる(既定 openai/gpt-oss-120b)
 name: AI helper
 on:
   issues:
@@ -24,17 +25,21 @@ jobs:
     timeout-minutes: 10
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GROQ_MODEL: ${{ vars.GROQ_MODEL }}
     steps:
       - name: 鍵がなければ止める
         id: key
-        run: if [ -n "$ANTHROPIC_API_KEY" ]; then echo ok=1 >> "$GITHUB_OUTPUT"; fi
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then echo ok=1 >> "$GITHUB_OUTPUT"; echo use=claude >> "$GITHUB_OUTPUT"
+          elif [ -n "$GROQ_API_KEY" ]; then echo ok=1 >> "$GITHUB_OUTPUT"; echo use=groq >> "$GITHUB_OUTPUT"; fi
       - if: steps.key.outputs.ok
         uses: actions/checkout@v4
       - if: steps.key.outputs.ok
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - if: steps.key.outputs.ok
+      - if: steps.key.outputs.use == 'claude'
         run: npm install --no-save --no-package-lock @anthropic-ai/sdk
       - if: steps.key.outputs.ok
         id: ai
@@ -42,7 +47,7 @@ jobs:
           KIND: ${{ github.event_name == 'issues' && 'issue' || 'discussion' }}
           TITLE: ${{ github.event.issue.title || github.event.discussion.title }}
           BODY: ${{ github.event.comment.body || github.event.issue.body || github.event.discussion.body }}
-        run: node tools/ai-helper.mjs > reply.md
+        run: node tools/${{ steps.key.outputs.use == 'claude' && 'ai-helper.mjs' || 'ai-helper-groq.mjs' }} > reply.md
       - if: steps.key.outputs.ok
         uses: actions/github-script@v7
         with:

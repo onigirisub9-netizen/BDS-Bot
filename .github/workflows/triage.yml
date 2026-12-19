@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/github-script@v7
         env:
-          HAS_AI: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+          HAS_AI: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.GROQ_API_KEY != '' }}
         with:
           script: |
             const i = context.payload.issue
