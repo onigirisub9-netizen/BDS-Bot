@@ -45,7 +45,7 @@ jobs:
         run: bash linux/build.sh "$GITHUB_WORKSPACE/dist"
       - name: Termux
         run: bash termux/build.sh "$GITHUB_WORKSPACE/dist"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: desktop
           path: dist/*
@@ -80,7 +80,7 @@ jobs:
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/BDSBot.app Payload/
           zip -qry bds-bot.ipa Payload
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ios
           path: ios/bds-bot.ipa
