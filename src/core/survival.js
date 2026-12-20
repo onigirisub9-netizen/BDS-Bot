@@ -19,6 +19,7 @@ const { FOODS } = require('./inventory')
 const { HouseBuilder, isWallBlock } = require('./build')
 const { Work } = require('./work')
 const { Blueprints } = require('./blueprint')
+const { Getter } = require('./getter')
 const fs = require('fs')
 const path = require('path')
 
@@ -123,6 +124,7 @@ class Survival {
     this.builder = new HouseBuilder(this)
     this.work = new Work(this) // 役割ごとの仕事(採掘・木こり・整地・探索)
     this.blueprints = new Blueprints(this) // 設計図どおりに建てる(!建てて)
+    this.getter = new Getter(this) // 材料をたどって物を手に入れる(!get・自分で決める目標)
     this.enabled = true
     this.home = null // { x, y, z } ベッドの位置
     this.request = null // チャットで頼まれた仕事 { kind, amount, label }
@@ -310,11 +312,30 @@ class Survival {
 
     // 見張り: 同じ作業のまま20秒ほとんど動けていなければ、狙っている場所をしばらく諦める
     // (置けない・届かない・開けないなど、理由が何であっても止まり続けない)
+    this.runStep(step)
+    return true
+  }
+
+  // 頼まれた仕事(!get)だけを進める。ほかの生活(家づくり・整地・チェスト漁りなど)はしない
+  requestTick() {
+    const skills = this.skills
+    skills.beginTick()
+    this.updateWants()
+    if (skills.job) { this.bot.lookAround(); return }
+    if (skills.continueDig()) return
+    const step = (this.smelt && this.smeltWaitStep()) || (this.request && this.requestStep())
+    if (step) this.runStep(step)
+    else this.bot.lookAround()
+  }
+
+  // 決めた一歩を実行する
+  runStep(step) {
+    const skills = this.skills
     const watch = this.watch
     // (動いた・ブロックを壊せた・置けた・目的地に近づけた = 進んでいる)
-    if (!watch || watch.label !== step.label || distance3(watch.pos, bot.pos) > 1.5 || (skills.lastProgress || 0) > watch.since) {
-      this.watch = { label: step.label, pos: { ...bot.pos }, since: bot.ticks }
-    } else if (bot.ticks - watch.since > 400 && !/寝|夜を越す|こもる|仲間のそば|待つ|焼け|拾う/.test(step.label)) {
+    if (!watch || watch.label !== step.label || distance3(watch.pos, this.bot.pos) > 1.5 || (skills.lastProgress || 0) > watch.since) {
+      this.watch = { label: step.label, pos: { ...this.bot.pos }, since: this.bot.ticks }
+    } else if (this.bot.ticks - watch.since > 400 && !/寝|夜を越す|こもる|仲間のそば|待つ|焼け|拾う/.test(step.label)) {
       const t = skills.lastTarget
       console.log(`⏱️ 「${step.label}」が進まないので、${t ? `${t.x},${t.y},${t.z} を` : ''}しばらく後回し`)
       if (t) skills.markUnreachable(t, 60000)
@@ -330,7 +351,6 @@ class Survival {
     }
 
     step.run()
-    return true
   }
 
   // 狩りに行くか(bot.js の戦闘がこれを見て動物を狙う)
@@ -509,6 +529,10 @@ class Survival {
       const step = this.craftStep(goal)
       if (step && !step.blocked) return step
     }
+
+    // ---- 自分で決める目標(水バケツ・弓矢・火打石と打ち金) ----
+    const goal = this.getter.autoStep()
+    if (goal) return goal
 
     // ---- 家にチェスト ----
     // (家が遠くて読み込まれていないときは、チェストがあるか分からないので何もしない)
@@ -766,14 +790,15 @@ class Survival {
     return { blocked: true }
   }
 
-  gatherWoodStep() {
+  // only: 切ってよい丸太の名前(省くと何の木でもよい)
+  gatherWoodStep(_amount, only = null) {
     return {
       label: '木を集める',
       run: () => {
         const skills = this.skills
         const logs = this.world.findBlocks(this.bot.pos, {
           radius: 24, below: 6, above: 12, limit: 30,
-          match: (name, x, y, z) => isLog(name) && !skills.isUnreachable({ x, y, z }) && (this.badTrees.get(`${x},${z}`) || 0) < Date.now() && !this.bot.team?.claimedByMate({ x, y, z }) && this.isTreeLog({ x, y, z })
+          match: (name, x, y, z) => isLog(name) && (!only || only.includes(name)) && !skills.isUnreachable({ x, y, z }) && (this.badTrees.get(`${x},${z}`) || 0) < Date.now() && !this.bot.team?.claimedByMate({ x, y, z }) && this.isTreeLog({ x, y, z })
         })
 
         // 地下(洞窟の奥など)では、横に探しても木はないので、階段を掘って地上へ出る
@@ -2467,7 +2492,7 @@ class Survival {
 
     inv.slots.forEach((item, index) => {
       const name = inv.name(item)
-      if (!name) return
+      if (!name || this.getter?.keeps(name)) return
       if (toolInfo(name)) {
         if (bestTool[toolInfo(name).type] !== index) result.push({ index, count: item.count })
         return
@@ -2499,7 +2524,7 @@ class Survival {
   dropJunkStep() {
     const inv = this.inventory
     const now = Date.now()
-    const junk = inv.slots.findIndex(item => JUNK.test(inv.name(item) || '') && (this.lastDropped.get(inv.name(item)) || 0) + 20000 < now)
+    const junk = inv.slots.findIndex(item => this.isJunk(inv.name(item)) && (this.lastDropped.get(inv.name(item)) || 0) + 20000 < now)
     if (junk < 0) return null
     this.lastDropped.set(inv.name(inv.slots[junk]), now)
     return { label: 'いらない物を捨てる', run: () => this.skills.runJob(inv.dropSlot(junk)) }
@@ -2524,7 +2549,7 @@ class Survival {
     const keep = /_(pickaxe|sword|axe|shovel|hoe|helmet|chestplate|leggings|boots)$|diamond|iron_ingot|raw_iron|gold|emerald|netherite|lapis|_log$|_planks$|^stick$|crafting_table|torch|_bed$|^bed$|shield|^bow$|arrow|totem|golden_apple|ender_pearl|elytra|firework|obsidian|book|chest$/
     const now = Date.now()
     const candidates = inv.slots.map((item, index) => ({ name: inv.name(item), index }))
-      .filter(({ name }) => name && !keep.test(name) && !(name in FOODS) && (this.lastDropped.get(name) || 0) + 5000 < now)
+      .filter(({ name }) => name && !keep.test(name) && !this.getter?.keeps(name) && !(name in FOODS) && (this.lastDropped.get(name) || 0) + 5000 < now)
     if (candidates.length === 0) return null
     const pick = candidates.find(({ name }) => CHEAP.test(name)) || candidates[0]
     this.lastDropped.set(pick.name, now)
@@ -2532,11 +2557,11 @@ class Survival {
   }
 
   isCheap(name) {
-    return CHEAP.test(name || '')
+    return CHEAP.test(name || '') && !this.getter?.keeps(name)
   }
 
   isJunk(name) {
-    return JUNK.test(name || '')
+    return JUNK.test(name || '') && !this.getter?.keeps(name)
   }
 
   // ==========================================================
@@ -2558,6 +2583,24 @@ class Survival {
       const step = this.stashStep(request)
       if (!step) return finish(`${request.label} 終わりました。チェストに入れました`)
       return step
+    }
+
+    // 材料をたどって手に入れる(!get)
+    if (request.kind === 'get') {
+      if (this.bot.isCreative?.() && inv.count(request.item) < request.amount) {
+        const supply = inv.count(request.item) === 0 ? this.creativeSupplyStep([request.item]) : null
+        if (supply) return supply
+        request.result = inv.count(request.item) > 0 || 'クリエイティブの持ち物にありません'
+        this.request = this.requestQueue?.shift() || null
+        return null
+      }
+      const step = this.getter.step(request.item, request.amount)
+      if (step.done || step.failed) {
+        request.result = step.done || step.failed
+        this.request = this.requestQueue?.shift() || null
+        return null
+      }
+      return step.blocked ? null : step
     }
 
     // 整地は数でなく、範囲が終わったら完了

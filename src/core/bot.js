@@ -40,6 +40,7 @@ const physics = require('./physics')
 const { Inventory, FOODS } = require('./inventory')
 const { Cpvp } = require('./cpvp')
 const { Survival } = require('./survival')
+const { Clutch } = require('./clutch')
 const { Commands } = require('./commands')
 const { Todo } = require('./todo')
 const selector = require('./selector')
@@ -292,6 +293,7 @@ class Bot {
     this.logToChat = process.env.LOG_TO_CHAT === '1'
     this.team = new Team(this, TEAM) // 仲間と様子を伝え合う(team/名前.json)
     this.survival = new Survival(this)
+    this.clutch = new Clutch(this) // 高い所から落ちたときの水バケツ着地
     this.survival.enabled = process.env.SURVIVAL !== '0' && process.env.CPVP !== '1'
     this.cpvp = new Cpvp(this)
     this.chatter = new Chatter(this) // 仲間どうしのおしゃべり
@@ -2379,6 +2381,9 @@ class Bot {
     }
     if (this.openedDoors.length > 0) this.closeDoorsBehind()
 
+    // ---- 高い所から落ちている: 水バケツで着地する(何より先) ----
+    if (this.clutch.step()) { this.mode = 'clutch'; return }
+
     // ---- 溺れない(何より先): 頭が水の中なら上へ泳ぐ。上がふさがっていたら壊す ----
     if (this.escapeWater()) return
 
@@ -2769,6 +2774,8 @@ class Bot {
     // (目的地を決め直す一瞬のすきに「木を集める」が入り、24ブロック先の木へ橋を架けに行っていた。2026-11-03)
     if (this.todo.busy()) {
       this.mode = 'todo'
+      // (!get は、その物を手に入れる仕事だけを進める)
+      if (this.todo.current?.request) { this.mode = 'survival'; this.survival.requestTick() }
       return
     }
     // ---- 止まったまま・幽霊: 自分の仕事は始めない(入力は止めてあるが、掘る・置くは送れてしまう。人の物を掘らないように) ----
@@ -2949,7 +2956,7 @@ class Bot {
       // 動物は近くにいるものだけ(遠くまで追いかけると道具作りが進まない)
       if (category === 'animal') {
         const range = this.hunger <= 8 ? 24 : 14
-        const wanted = this.survival.wantFood || (this.survival.wantWool && entity.name === 'sheep') || (this.survival.wantLeather && entity.name === 'cow')
+        const wanted = this.survival.wantFood || (this.survival.wantWool && entity.name === 'sheep') || (this.survival.wantLeather && entity.name === 'cow') || this.survival.getter?.wants(entity.name)
         return TARGET_ANIMALS && (attackedMe || (wanted && distance3(entity.pos, this.pos) < range))
       }
       // 一覧にない Mob でも、殴ってきたら反撃する

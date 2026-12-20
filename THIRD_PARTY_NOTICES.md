@@ -23,4 +23,8 @@ BDS Bot 自身のコードは MIT です(LICENSE)。次の物は、それぞれ�
 
 APK の PHP は、Termux のパッケージをそのまま使っています(変えていません)。GPL・LGPL の部品のソースは、上の Termux packages と、それぞれの元のプロジェクトから手に入ります。
 
+## 考え方を参考にした物
+
+- [AltoClef](https://github.com/gaucho-matrero/altoclef)(MIT): 材料をたどって物を手に入れる(`src/core/getter.js`)。「大きな目的を小さな仕事に分ける」という考え方を参考にしました。コードは入っていません。
+
 Minecraft は Mojang Synergies AB の商標です。

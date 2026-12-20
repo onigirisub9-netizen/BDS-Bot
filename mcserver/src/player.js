@@ -790,7 +790,7 @@ class Player {
   onUseItem(d) {
     if (!d || !this.alive) return
     if (d.action_type === 'break_block') return this.gamemode === 'creative' ? this.breakBlock(d.block_position) : undefined
-    if (d.action_type === 'click_air') return this.scriptItemUse()
+    if (d.action_type === 'click_air') return this.useBucket(d) || this.scriptItemUse()
     if (d.action_type !== 'click_block') return
     const pos = d.block_position
     const g = this.game
@@ -830,6 +830,7 @@ class Player {
       }
       return
     }
+    if (/^(water_|lava_)?bucket$/.test(held.name || '')) return this.useBucket(d)
     const blockHash = held.block_runtime_id || this.r.block(held.name)
     if (!blockHash || blockHash === this.r.AIR) return
     // 置く場所(草・雪など、置き換えられるブロックをクリックしたら、その場所)
@@ -865,6 +866,53 @@ class Player {
       if (held.count <= 0 && slot >= 0) this.inventory.inv[slot] = null
       if (slot >= 0) this.sendSlots([slot])
     }
+  }
+
+  // バケツ: 空なら見ている先の水・溶岩をくむ。入っていれば、クリックした面の隣に流す。使ったら true
+  // (流れは作らない。置いた1マスだけ)
+  useBucket(d) {
+    if (this.gamemode === 'adventure' || this.gamemode === 'spectator') return false
+    const slot = d.hotbar_slot
+    const held = Number.isInteger(slot) && slot >= 0 && slot <= 8 ? this.inventory.inv[slot] : null
+    if (!held || !/^(water_|lava_)?bucket$/.test(held.name || '')) return false
+    const g = this.game
+    const world = g.world
+    const nameAt = p => this.r.blockName(world.getBlock(p.x, p.y, p.z))
+    const { makeItem } = require('./inventory')
+    const swap = name => {
+      if (this.gamemode === 'creative') return
+      const item = makeItem(this.r, name, 1)
+      if (held.count > 1) {
+        held.count--
+        if (!this.inventory.add(item)) g.dropItem(item, this.pos)
+      } else this.inventory.inv[slot] = item
+      this.sendInventory()
+    }
+    if (held.name === 'bucket') {
+      const eye = this.eyePos()
+      const yaw = this.yaw * Math.PI / 180
+      const pitch = this.pitch * Math.PI / 180
+      const dir = { x: -Math.sin(yaw) * Math.cos(pitch), y: -Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) }
+      for (let t = 0; t < 5; t += 0.05) {
+        const p = { x: Math.floor(eye.x + dir.x * t), y: Math.floor(eye.y + dir.y * t), z: Math.floor(eye.z + dir.z * t) }
+        const name = nameAt(p)
+        if (/^(water|lava)$/.test(name)) {
+          g.setBlock(p.x, p.y, p.z, this.r.AIR)
+          swap(name + '_bucket')
+          return true
+        }
+        if (!/^(air|flowing_water|flowing_lava|short_grass|tall_grass|snow_layer|fern|vine)$/.test(name)) return false
+      }
+      return false
+    }
+    if (d.action_type !== 'click_block') return false
+    const soft = /^(air|water|flowing_water|lava|flowing_lava|short_grass|tall_grass|snow_layer|fern|large_fern|dead_bush|deadbush|vine)$/
+    const f = FACE[d.face] || [0, 1, 0]
+    const at = soft.test(nameAt(d.block_position)) ? { ...d.block_position } : { x: d.block_position.x + f[0], y: d.block_position.y + f[1], z: d.block_position.z + f[2] }
+    if (!soft.test(nameAt(at))) return true
+    g.setBlock(at.x, at.y, at.z, this.r.block(held.name.replace('_bucket', '')))
+    swap('bucket')
+    return true
   }
 
   // 空に向かってアイテムを使った(itemUse・アイテムの独自部品 onUse)

@@ -1113,6 +1113,18 @@ class Inventory {
   // 材料をクラフト枠に置いてからクラフトしないと受け付けられない。
   // ==========================================================
 
+  // この材料に使える物の名前の一覧(「どの板材でもよい」なら全部の板材)
+  ingredientNames(ingredient) {
+    if (this.ingredientCache?.size !== this.itemNames.size) this.ingredientCache = { size: this.itemNames.size, map: new Map() }
+    const key = `${ingredient.descriptor_type}|${ingredient.tag || ingredient.name}|${ingredient.metadata ?? ''}`
+    let names = this.ingredientCache.map.get(key)
+    if (!names) {
+      names = [...this.itemNames.values()].filter(name => ingredientMatches(ingredient, name))
+      this.ingredientCache.map.set(key, names)
+    }
+    return names
+  }
+
   // 作れるレシピと、材料をどのスロットから取るかを決める
   planCraft(match, { table }) {
     const test = this.matcher(match)

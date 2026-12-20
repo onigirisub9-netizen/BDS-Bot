@@ -26,6 +26,9 @@ Everything is written in JavaScript (Node.js) and runs on Android, iPhone, iPad,
 - Controlled with in-game commands (`!come`, `!pvp <name>`, `!pvplevel hard @p` …)
 - Builds shapes for you: `!shape sphere glass 5 hollow` (line, wall, floor, cube, circle, cylinder, sphere, dome, pyramid, cone, slope)
   - Mix blocks `stone,andesite*2`, repeat with `x3` (`x3up`, `x3front`, `gap2`), `mirror` to the other side, and `!shape undo` to remove the last shape
+- Gets items for you: `!get iron_pickaxe`, `!get bucket 2`. The bot works out the order itself (chop, mine, smelt, craft) for about 420 items
+- In free mode (`!mode auto`) it picks its own next goals after iron gear: water bucket, bow and arrows, flint and steel
+- Water-bucket landing: when it falls from a height with a water bucket, it places the water, lands safely and picks it up again
 - Web panel to run many bots at once, in Japanese, English, Simplified Chinese and Korean
 
 ### Home-made server (`mcserver/`)

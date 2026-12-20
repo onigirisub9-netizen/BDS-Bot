@@ -35,7 +35,9 @@ const HELP = [
   '!cpvp <on|off|surround|status|相手:@e/名前> クリスタルPvPモード切替・指定相手とCPvP戦',
   '!pvplevel <dummy|easy|medium|hard|god|hacker|off> [相手:@e/名前] 練習 bot の強さ(剣だけで戦う。相手を付けると、そのままずっと戦う)',
   '!shape <line|wall|floor|cube|circle|cylinder|sphere|dome|pyramid|cone|slope> <ブロック> [大きさ…] [hollow] [mirror] [x3|x3up|x3front] [gap2] 形でまとめて建てる(bot の前に。例: !shape sphere glass 5 hollow・!shape wall stone,andesite*2 5 3 x3・!shape undo で消す)',
+  '!get <物> [数] 材料集めから自分で考えて、その物を手に入れる(例: !get 鉄のツルハシ・!get bucket 2)'
 ]
+const GET_HELP = HELP.find(line => line.startsWith('!get'))
 
 // 日本語の別名は使わない(2026-11 にコマンドを整理した。前の !来て などは消した)
 const ALIASES = {}
@@ -336,6 +338,40 @@ class Commands {
         bot.say(lv ? `練習 bot の強さを ${lv.name}(${lv.label})にしました${lv.reach < (name === 'hacker' ? 3.5 : lv.reach) ? '(このサーバーでは届く距離を 3.0 までにします)' : ''}` : '練習 bot の強さを off にしました(ふだんの戦い方)')
         // (相手を付けたら、そのままずっと戦う)
         if (args[1] && lv) return this.handle(sender, '!pvp ' + args[1] + ' inf')
+        return true
+      }
+
+      // !get <物> [数]: 材料をたどって、集める・焼く・作るを自分で考えて手に入れる(getter.js)
+      case 'get': {
+        const amountRaw = args.length > 1 && /^\d{1,4}$/.test(args[args.length - 1]) ? args.pop() : '1'
+        const word = args.join(' ')
+        const amount = Number(amountRaw)
+        if (!word || amount < 1) return usage(GET_HELP)
+        const getter = bot.survival.getter
+        const item = getter.resolve(word)
+        if (!item) return bot.say(`「${word}」という物が分かりません(英語の名前でも書けます。例: iron_pickaxe)`), true
+        if (bot.inventory.count(item) >= amount) return bot.say(`${item} は、もう ${bot.inventory.count(item)} 個持っています`), true
+        if (!bot.isCreative?.()) {
+          const plan = getter.plan(item, amount)
+          if (!plan) return bot.say(`${item} の取り方が分かりません(ネザーやエンドの物・モブからだけ取れる物の一部は、まだできません)`), true
+        }
+        const request = { kind: 'get', item, amount, label: `${item} ${amount}個` }
+        bot.todo.add({
+          label: `${item} を ${amount} 個手に入れる`,
+          request: true, // bot.js が、頼まれた仕事だけを進める
+          by: sender,
+          start: b => { b.enabled = true; b.survival.request = request; b.say(`${item} を ${amount} 個、手に入れます`) },
+          step: b => {
+            if (request.result === undefined) {
+              if (b.survival.request !== request) return '別の仕事に代わった'
+              return false
+            }
+            if (request.result === true) { b.say(`${item} を手に入れました(${b.inventory.count(item)}個)`); return true }
+            b.say(`${item}: ${request.result}`)
+            return request.result
+          },
+          end: b => { if (b.survival.request === request) b.survival.request = null }
+        })
         return true
       }
 
