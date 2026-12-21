@@ -26,5 +26,6 @@ APK の PHP は、Termux のパッケージをそのまま使っています(変
 ## 考え方を参考にした物
 
 - [AltoClef](https://github.com/gaucho-matrero/altoclef)(MIT): 材料をたどって物を手に入れる(`src/core/getter.js`)。「大きな目的を小さな仕事に分ける」という考え方を参考にしました。コードは入っていません。
+- [PocketCube Server](https://github.com/shiroaiasobiba-byte/PocketCubeServer)(MIT・しろのAIあそびば): 自作サーバーのバックアップ・落ちた理由の説明・自動の起動し直し・熱と電池の通知(`src/web/mcserver-care.js`・`BotService.java`)。どんな機能があると助かるかを参考にしました。コードは入っていません。
 
 Minecraft は Mojang Synergies AB の商標です。

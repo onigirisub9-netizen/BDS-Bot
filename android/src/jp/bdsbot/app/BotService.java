@@ -27,6 +27,8 @@ public class BotService extends Service {
 
     private static final String CHANNEL = "bot";
     private Thread runner;
+    private Thread monitor; // 熱・電池の見張り
+    private boolean heatWarned, batteryWarned;
     private volatile boolean wanted;
     private volatile Process proc;
     private PowerManager.WakeLock wakeLock;
@@ -55,6 +57,8 @@ public class BotService extends Service {
             acquireLocks();
             runner = new Thread(this::run, "web.js");
             runner.start();
+            monitor = new Thread(this::watchDevice, "device");
+            monitor.start();
         }
         return START_STICKY;
     }
@@ -62,13 +66,63 @@ public class BotService extends Service {
     @Override
     public void onDestroy() {
         wanted = false;
+        if (monitor != null) monitor.interrupt();
         killNode();
         releaseLocks();
         super.onDestroy();
     }
 
+    // 1分ごとに本体の温度と電池を見て、bot かサーバーが動いているときだけ、1回ずつ知らせる
+    // (下がったら、また知らせられるように戻す)
+    private void watchDevice() {
+        try {
+            while (wanted) {
+                Thread.sleep(60000);
+                try {
+                    checkDevice();
+                } catch (Exception ignored) {
+                }
+            }
+        } catch (InterruptedException ignored) {
+        }
+    }
+
+    private void checkDevice() {
+        File mark = new File(new File(getFilesDir(), "bot"), "working"); // (管理画面が、動いている間だけ書きかえる)
+        if (System.currentTimeMillis() - mark.lastModified() > 3 * 60000) return;
+        Intent b = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (b == null) return;
+        int temp = b.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) / 10;
+        int scale = b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+        int level = b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / Math.max(1, scale);
+        boolean charging = b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0;
+        if (temp >= 45 && !heatWarned) {
+            heatWarned = true;
+            warn(2, "本体が熱くなっています(" + temp + "℃)", "このまま続けると遅くなることがあります。bot の数を減らすか、充電を外すと下がりやすいです。");
+        } else if (temp < 42) heatWarned = false;
+        if (level >= 0 && level <= 20 && !charging && !batteryWarned) {
+            batteryWarned = true;
+            warn(3, "電池が残り " + level + "% です", "電池が切れると、bot と自作サーバーも止まります。充電してください。");
+        } else if (charging || level > 25) batteryWarned = false;
+    }
+
+    private void warn(int id, String title, String body) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        nm.createNotificationChannel(new NotificationChannel("warn", "熱と電池の注意", NotificationManager.IMPORTANCE_DEFAULT));
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        nm.notify(id, new Notification.Builder(this, "warn")
+                .setSmallIcon(android.R.drawable.stat_sys_warning)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build());
+    }
+
     private void shutdown() {
         wanted = false;
+        if (monitor != null) monitor.interrupt();
         killNode();
         releaseLocks();
         stopForeground(true);

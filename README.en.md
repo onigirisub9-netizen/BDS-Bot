@@ -37,6 +37,8 @@ Everything is written in JavaScript (Node.js) and runs on Android, iPhone, iPad,
 - 88 mob types with Java-style AI and path-finding, hunger and food, combat, chests, crafting
 - Bedrock add-ons (`.mcpack`, `.mcaddon`), Script API, and `.js` plugins
 - BDS-style server-authoritative movement checks
+- World backups (on demand and once a day) with restore, plain-language crash reasons and automatic restart
+- On Android, a notification when the phone gets hot or the battery runs low while bots or the server are running
 
 ### Also included
 - Own implementations of Nukkit, Nukkit-MOT (Java) and PMMP (PHP)

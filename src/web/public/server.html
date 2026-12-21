@@ -48,6 +48,7 @@
       <span id="state"><span class="dot off"></span>止まっています</span>
       <span class="row"><button id="startBtn" class="primary">▶ 起動</button><button id="stopBtn" class="danger" hidden>■ 止める</button></span>
     </div>
+    <div id="crash" class="note" hidden></div>
     <div id="join" class="note"></div>
     <div class="error" id="err"></div>
   </section>
@@ -88,6 +89,13 @@
   </section>
 
   <section>
+    <h2>💾 バックアップ</h2>
+    <div class="row"><button id="backupBtn" class="small">💾 今すぐバックアップ</button><span id="backupMsg" class="muted"></span></div>
+    <div id="backupList" class="muted" style="margin-top:6px"></div>
+    <p class="note">動いている間は、1日に1回自動でも取ります。「戻す」は、サーバーを止めてから使えます。戻す前に、今のワールドの控えも取ります。自分で作ったバックアップは、自動では消えません。アプリを消す(アンインストールする)と、バックアップもいっしょに消えます。</p>
+  </section>
+
+  <section>
     <h2>設定</h2>
     <form id="cfg">
       <div class="grid">
@@ -103,6 +111,7 @@
         <label for="seed">シード</label><input id="seed" type="number" placeholder="空ならおまかせ">
         <label for="maxPlayers">最大人数</label><input id="maxPlayers" type="number" min="1" max="100">
         <label for="viewDistance">見える距離(チャンク)</label><input id="viewDistance" type="number" min="2" max="16">
+        <label for="backupKeep">自動バックアップを残す数</label><input id="backupKeep" type="number" min="1" max="30">
         <label for="ops">OP(コマンドを使える人)</label><input id="ops" placeholder="名前をカンマで区切る">
         <label for="whitelist">許可リスト</label><input id="whitelist" placeholder="空なら誰でも入れる">
       </div>
@@ -119,6 +128,8 @@
         <label><input type="checkbox" id="keepInventory">死んでも持ち物が消えない</label>
         <label><input type="checkbox" id="mobs">モブ(動物・敵)を出す</label>
         <label><input type="checkbox" id="daylightCycle">昼と夜が回る</label>
+        <label><input type="checkbox" id="autoBackup">1日に1回、自動でバックアップ</label>
+        <label><input type="checkbox" id="autoRestart">落ちたら自動で起動し直す(10分に3回まで)</label>
       </div>
       <p class="note">自作 Nukkit・Nukkit-MOT・PMMP は、アプリ(APK)と Windows 版ではそのまま動きます(Java・PHP が中に入っています)。Linux 版は Java が入っていて、自作 PMMP だけ PHP(apt install php-cli)が要ります。Termux 版は setup-termux.sh が入れます。この3つは統合版の人だけが入れます(Java 版の人・LAN の「フレンド」タブは、自作サーバー(JavaScript)だけ)。プラグインは種類ごとのフォルダ mcserver-data/<種類>/plugins/ に置きます。<br>シード・地形は、新しいワールドを作るときだけ使われます(すでにあるワールドは変わりません)。<br>「Xbox にログインした人だけ」を切ると、アカウントなしの bot も入れます。そのときも OP になれるのは Xbox で入った人だけです。許可リストも、アカウントなしの人には名前でしか確かめられません。</p>
       <div class="row" style="margin-top:8px"><button class="primary">保存</button><span id="saved" class="muted"></span></div>
@@ -151,22 +162,25 @@ const MODES = { survival: 'サバイバル', creative: 'クリエイティブ', 
 let state = null
 let formFilled = false
 let logStick = true
+let lastBackups = null
 
 let initial = {} // 欄を埋めたときの値(保存では、変えた項目だけ送る。ゲームの中の /op・/deop を古い一覧で戻さない)
 function formValues() {
   const v = {}
-  for (const k of ['kind', 'name', 'world', 'port', 'javaPort', 'gamemode', 'difficulty', 'version', 'worldType', 'seed', 'maxPlayers', 'viewDistance', 'ops', 'whitelist']) v[k] = $(k).value
-  for (const k of ['lan', 'raknet', 'java', 'javaOnlineMode', 'plugins', 'onlineMode', 'offlineOps', 'pvp', 'keepInventory', 'daylightCycle', 'mobs']) v[k] = $(k).checked
+  for (const k of ['kind', 'name', 'world', 'port', 'javaPort', 'gamemode', 'difficulty', 'version', 'worldType', 'seed', 'maxPlayers', 'viewDistance', 'backupKeep', 'ops', 'whitelist']) v[k] = $(k).value
+  for (const k of ['lan', 'raknet', 'java', 'javaOnlineMode', 'plugins', 'onlineMode', 'offlineOps', 'pvp', 'keepInventory', 'daylightCycle', 'mobs', 'autoBackup', 'autoRestart']) v[k] = $(k).checked
   return v
 }
 function fillForm(c) {
-  for (const k of ['kind', 'name', 'world', 'port', 'javaPort', 'gamemode', 'difficulty', 'worldType', 'maxPlayers', 'viewDistance']) $(k).value = c[k] ?? ''
+  for (const k of ['kind', 'name', 'world', 'port', 'javaPort', 'gamemode', 'difficulty', 'worldType', 'maxPlayers', 'viewDistance', 'backupKeep']) $(k).value = c[k] ?? ''
   $('version').value = c.version || 'auto'
   $('seed').value = c.seed ?? ''
   $('ops').value = (Array.isArray(c.ops) ? c.ops : []).join(', ')
   $('whitelist').value = (Array.isArray(c.whitelist) ? c.whitelist : []).join(', ')
   for (const k of ['lan', 'raknet', 'java', 'javaOnlineMode', 'onlineMode', 'offlineOps', 'pvp', 'keepInventory']) $(k).checked = !!c[k]
   $('mobs').checked = c.mobs !== false
+  $('autoBackup').checked = c.autoBackup !== false
+  $('autoRestart').checked = c.autoRestart !== false
   $('daylightCycle').checked = c.daylightCycle !== false
   $('plugins').checked = c.plugins !== false
   initial = formValues()
@@ -184,7 +198,17 @@ function render() {
     ? (live ? '<span class="dot on"></span>動いています(' + esc(live.world) + '・シード ' + esc(live.seed) + '・時刻 ' + esc(live.time) + ')' : '<span class="dot"></span>起動しています…')
     : '<span class="dot off"></span>止まっています'
   $('startBtn').hidden = s.running || s.stopping
-  $('stopBtn').hidden = !s.running
+  $('stopBtn').hidden = !s.running && !s.restartAt
+  if (s.restartAt && !s.running) $('state').innerHTML = '<span class="dot"></span>落ちたので、まもなく起動し直します'
+  $('crash').hidden = !s.crash
+  if (s.crash) $('crash').innerHTML = '⚠️ <b>' + esc(new Date(s.crash.at).toLocaleString()) + ' に落ちました</b>(' + esc(s.crash.code) + ')<br>' + esc(s.crash.reason || '理由は分かりませんでした。下の「サーバーの画面」の終わりのほうを見てください。') + (s.crash.note ? '<br>' + esc(s.crash.note) : '')
+  $('backupBtn').disabled = !!s.busy || s.stopping
+  if (s.busy) $('backupMsg').textContent = s.busy === 'restore' ? '戻しています…' : 'バックアップを取っています…'
+  else if (/ています…$/.test($('backupMsg').textContent)) $('backupMsg').textContent = ''
+  const WHY = { manual: '自分で', auto: '自動', before: '戻す前の控え' }
+  const list = (s.backups || []).map(b => '<div class="player"><div class="row" style="justify-content:space-between"><span><b>' + esc(new Date(b.at).toLocaleString()) + '</b> <span class="muted">' + esc(WHY[b.reason] || '') + '・' + (b.size / 1048576).toFixed(1) + 'MB</span></span><span class="row"><button class="small" data-restore="' + esc(b.id) + '"' + (s.running || s.restartAt || s.busy ? ' disabled' : '') + '>⏪ 戻す</button><button class="small danger" data-bkrm="' + esc(b.id) + '"' + (s.busy ? ' disabled' : '') + '>消す</button></span></div></div>').join('')
+  const html = (s.backupError ? '<div class="error">自動のバックアップができませんでした: ' + esc(s.backupError.message) + '</div>' : '') + (list || 'ワールド「' + esc(s.backupWorld) + '」のバックアップはまだありません')
+  if (html !== lastBackups) { $('backupList').innerHTML = html; lastBackups = html } // (押している途中でボタンを作り直さない)
   const lines = []
   if (c.raknet) lines.push('「サーバー」タブで「サーバーを追加」: ' + (s.addresses.length ? s.addresses.map(a => '<span class="addr">' + esc(a) + '</span>').join(' / ') : 'この端末の IP') + ' ポート <span class="addr">' + esc(c.port) + '</span>(同じ端末なら 127.0.0.1)')
   if (c.java) lines.push('Java 版 26.1・26.3 の「マルチプレイ」→「サーバーを追加」: ' + (s.addresses.length ? s.addresses.map(a => '<span class="addr">' + esc(a) + ':' + esc(c.javaPort) + '</span>').join(' / ') : 'この端末の IP:' + esc(c.javaPort)) + '(同じ端末なら localhost:' + esc(c.javaPort) + ')')
@@ -233,6 +257,21 @@ $('startBtn').onclick = async () => {
   }
 }
 $('stopBtn').onclick = async () => { if (!confirm('サーバーを止めますか?(保存してから止めます。入っている人は外に出されます)')) return; await api('POST', '/api/mcserver/stop'); setTimeout(refresh, 1500) }
+$('backupBtn').onclick = async () => {
+  $('backupBtn').disabled = true
+  $('backupMsg').textContent = 'バックアップを取っています…'
+  const r = await api('POST', '/api/mcserver/backup', {}).catch(() => ({ error: '管理画面とつながりません' }))
+  $('backupMsg').textContent = r.ok ? '✅ 取りました' : '❌ ' + r.error
+  refresh()
+}
+document.addEventListener('click', async e => {
+  const d = e.target?.dataset || {}
+  if (!d.restore && !d.bkrm) return
+  if (!confirm(d.restore ? 'ワールドをこのバックアップに戻しますか?(今のワールドは控えを取ります)' : 'このバックアップを消しますか?(元に戻せません)')) return
+  const r = await api('POST', '/api/mcserver/' + (d.restore ? 'restore' : 'backup-remove'), { id: d.restore || d.bkrm }).catch(() => ({ error: '管理画面とつながりません' }))
+  $('backupMsg').textContent = r.ok ? (d.restore ? '✅ 戻しました' : '🗑️ 消しました') : '❌ ' + r.error
+  refresh()
+})
 $('cmdForm').onsubmit = e => { e.preventDefault(); const line = $('cmd').value.trim(); if (!line) return; $('cmd').value = ''; logStick = true; command(line) }
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-cmd],[data-kick]')

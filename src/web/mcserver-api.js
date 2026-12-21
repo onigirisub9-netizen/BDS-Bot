@@ -5,12 +5,14 @@
 //   POST /api/mcserver/stop     止める(保存してから)
 //   POST /api/mcserver/config   設定を保存(動いている間は、次に起動したときから)
 //   POST /api/mcserver/cmd      サーバーの画面にコマンドを打つ(gamemode・give・tp など。OP と同じ)
+//   POST /api/mcserver/backup・restore・backup-remove   ワールドのバックアップ(src/web/mcserver-care.js)
 // ============================================================
 
 const fs = require('fs')
 const path = require('path')
 const os = require('os')
 const { spawn } = require('child_process')
+const { Backups, explain, decideRestart } = require('./mcserver-care')
 
 const DATA = path.join(require('../paths').DATA_ROOT, 'mcserver-data')
 const CONFIG = path.join(DATA, 'mcserver.json')
@@ -20,6 +22,13 @@ const SCRIPT = path.join(require('../paths').ROOT, 'mcserver', 'index.js')
 const USE_WORKERS = process.env.BOT_WORKERS === '1'
 
 let proc = null // { child, alive, started, wanted, write }
+const backups = new Backups(DATA)
+const RESTART_MS = Number(process.env.MCSERVER_RESTART_MS) || 10000
+let busy = null // 'backup' | 'restore'(同時に2つしない)
+let lastCrash = null // { at, code, reason, note }(画面に出す)
+let restart = null // { at, timer }(自動で起動し直すのを待っている)
+let crashes = [] // 自動で起動し直した時刻
+let backupError = null // 自動のバックアップができなかった理由
 
 function defaults() { return require('../../mcserver/src/config').DEFAULTS }
 
@@ -86,7 +95,8 @@ function cleanConfig(body) {
     else set('seed', int(body.seed, -2147483648, 2147483647))
   }
   // (「はい・いいえ」は true / false だけ受け付ける。"false" のような文字は使わない)
-  for (const k of ['lan', 'raknet', 'java', 'javaOnlineMode', 'plugins', 'onlineMode', 'offlineOps', 'pvp', 'keepInventory', 'daylightCycle', 'mobs']) if (typeof body[k] === 'boolean') out[k] = body[k]
+  if ('backupKeep' in body) set('backupKeep', int(body.backupKeep, 1, 30))
+  for (const k of ['lan', 'raknet', 'java', 'javaOnlineMode', 'plugins', 'onlineMode', 'offlineOps', 'pvp', 'keepInventory', 'daylightCycle', 'mobs', 'autoBackup', 'autoRestart']) if (typeof body[k] === 'boolean') out[k] = body[k]
   if ('ops' in body) set('ops', names(body.ops))
   if ('whitelist' in body) set('whitelist', names(body.whitelist))
   if (!out.lan && !out.raknet && !out.java) out.raknet = true // (全部切ると誰も入れない)
@@ -117,6 +127,10 @@ function status() {
     ...(({ config, error }) => ({ config, configError: error || null }))(readConfigSafe()),
     addresses: lanAddresses(),
     log: tail(LOG, 120),
+    busy,
+    crash: lastCrash,
+    restartAt: restart?.at || null,
+    ...(t => ({ backupWorld: t?.world || null, backups: t ? backups.list(t.kind, t.world) : [], backupError }))(targetWorldSafe()),
     worlds: listWorlds(),
     pluginDir: path.join(DATA, 'plugins'),
     pluginFiles: listPlugins(),
@@ -237,9 +251,123 @@ function commandFor(c) {
   return { dir, cmd: java || 'java', args: ['-Dstdout.encoding=UTF-8', '-jar', jar, dir] }
 }
 
-function start() {
+// バックアップの相手: 動いているならそのワールド、止まっているなら設定のワールド
+function targetWorld() {
+  const c = running() ? { kind: proc.kind, world: proc.world } : readConfig()
+  const kind = c.kind || 'mcserver'
+  if (!WORLD_RE.test(c.world)) throw new Error('ワールドの名前がおかしいです')
+  return { kind, world: c.world, dir: path.join(kind === 'mcserver' ? DATA : path.join(DATA, kind), 'worlds', c.world) }
+}
+function targetWorldSafe() { try { return targetWorld() } catch (_) { return null } }
+
+const logSize = () => { try { return fs.statSync(LOG).size } catch (_) { return 0 } }
+function logSince(from, max = 512 * 1024) {
+  try {
+    const fd = fs.openSync(LOG, 'r')
+    try {
+      const size = fs.fstatSync(fd).size
+      const at = Math.max(from, size - max)
+      const buf = Buffer.alloc(Math.max(0, size - at))
+      fs.readSync(fd, buf, 0, buf.length, at)
+      return buf.toString('utf8')
+    } finally { fs.closeSync(fd) }
+  } catch (_) { return '' }
+}
+
+// 動いているサーバーに保存させて、書き終わるまで待つ
+async function flushWorld() {
+  const p = proc
+  if (!READY_RE.test(logSince(p.logStart, 8 * 1024 * 1024)) && !p.ready) throw new Error('起動が終わってからバックアップしてください')
+  p.ready = true
+  const from = logSize()
+  if (!p.write('save')) throw new Error('サーバーに保存を頼めませんでした')
+  for (let i = 0; i < 300; i++) {
+    await new Promise(r => setTimeout(r, 100))
+    const text = logSince(from).split('\n').filter(l => !l.includes('💬')).join('\n') // (チャットの文を、保存の返事と思わない)
+    if (/保存できなかった所/.test(text)) throw new Error('サーバーがワールドを保存できませんでした')
+    if (/\s保存しました\s*$/m.test(text)) return
+    if (!p.alive || p !== proc) throw new Error('保存の途中でサーバーが止まりました')
+  }
+  throw new Error('サーバーから保存の返事がありません(重いか、固まっています)')
+}
+const READY_RE = /サーバーを起動しました/
+
+async function backup(reason) {
+  if (busy) throw new Error('ほかのバックアップの作業が終わるまで待ってください')
+  if (stopping()) throw new Error('止まりきるまで待ってください')
+  busy = 'backup'
+  try {
+    const t = targetWorld()
+    if (running()) await flushWorld()
+    const b = await backups.create(t.kind, t.world, t.dir, reason, readConfig().backupKeep)
+    note('💾 バックアップを取りました: ' + t.world + '(' + (b.size / 1048576).toFixed(1) + 'MB' + (reason === 'auto' ? '・自動' : '') + ')')
+    return b
+  } finally { busy = null }
+}
+
+async function restoreBackup(id) {
+  if (busy) throw new Error('ほかのバックアップの作業が終わるまで待ってください')
+  if (running() || restart) throw new Error('サーバーを止めてから戻してください')
+  busy = 'restore'
+  try {
+    const t = targetWorld()
+    const r = await backups.restore(t.kind, t.world, t.dir, id, readConfig().backupKeep)
+    note('⏪ ワールド「' + t.world + '」をバックアップ ' + id + ' に戻しました' + (r.before ? '(戻す前の控え: ' + r.before.id + ')' : ''))
+  } finally { busy = null }
+}
+
+function note(text) { try { fs.appendFileSync(LOG, text + '\n') } catch (_) {} }
+
+// 1分ごと: 自動のバックアップ(動き始めて5分たってから。1日1回)
+const CARE_AFTER_MS = Number(process.env.MCSERVER_CARE_AFTER_MS) || 5 * 60000
+let careTimer = null
+async function care() {
+  try {
+    if (!running() || stopping() || busy || Date.now() - proc.started < CARE_AFTER_MS) return
+    const c = readConfig()
+    const t = targetWorld()
+    if (!c.autoBackup || !backups.due(t.kind, t.world)) return
+    if (backupError && Date.now() - backupError.at < 60 * 60000) return // (できなかったら1時間あける)
+    await backup('auto')
+    backupError = null
+  } catch (e) {
+    backupError = { at: Date.now(), message: e.message }
+    note('⚠️ 自動のバックアップができませんでした: ' + e.message)
+  }
+}
+
+// サーバーが終わったとき。頼んでいないのに落ちたのなら、理由を調べて、起動し直すか決める
+function onExit(entry, code, signal) {
+  entry.alive = false
+  if (!entry.wanted || (!code && !signal)) return
+  const log = logSince(entry.logStart, 4 * 1024 * 1024)
+  const reason = explain(log, code, signal)
+  note('⚠️ サーバーが止まりました(' + (signal || '終了コード ' + code) + ')' + (reason ? ': ' + reason : ''))
+  let enabled = false
+  try { enabled = readConfig().autoRestart !== false } catch (_) {}
+  const d = decideRestart({ enabled, reachedReady: !!entry.ready || READY_RE.test(log), crashes })
+  if (d.why) note('   ' + d.why)
+  lastCrash = { at: Date.now(), code: signal || code, reason, note: d.why }
+  if (!d.again) return
+  crashes = [...crashes, Date.now()].slice(-10)
+  note('🔁 ' + Math.round(RESTART_MS / 1000) + ' 秒後に起動し直します')
+  const timer = setTimeout(() => {
+    restart = null
+    const error = start(true)
+    if (error) { note('❌ 起動し直せませんでした: ' + error); lastCrash.note = '起動し直せませんでした: ' + error }
+    else lastCrash.note = '自動で起動し直しました'
+  }, RESTART_MS)
+  restart = { at: Date.now() + RESTART_MS, timer }
+}
+function cancelRestart() { if (restart) { clearTimeout(restart.timer); restart = null; return true } return false }
+
+function start(auto = false) {
   if (stopping()) return 'stopping'
   if (running()) return null
+  if (busy === 'restore') return 'ワールドを戻しています。終わるまで待ってください'
+  cancelRestart()
+  if (!auto) { lastCrash = null; crashes = [] }
+  if (!careTimer) { careTimer = setInterval(care, 60000); careTimer.unref?.() }
   fs.mkdirSync(DATA, { recursive: true })
   const { error } = readConfigSafe()
   if (error) return error
@@ -250,7 +378,7 @@ function start() {
   const run = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
   const env = { ...process.env, MCSERVER_DATA: DATA, MCSERVER_STDIN: '1', MCSERVER_RUN: run }
   const config = readConfig()
-  const entry = { alive: true, started: Date.now(), wanted: true, run, kind: config.kind || 'mcserver', logStart: fs.existsSync(LOG) ? fs.statSync(LOG).size : 0 }
+  const entry = { alive: true, started: Date.now(), wanted: true, run, kind: config.kind || 'mcserver', world: config.world, logStart: fs.existsSync(LOG) ? fs.statSync(LOG).size : 0 }
   if (entry.kind !== 'mcserver') {
     if (USE_WORKERS) return 'この端末(iPad など)では Java・PHP のサーバーは動かせません'
     const c = commandFor(config)
@@ -264,7 +392,7 @@ function start() {
     entry.kill = () => child.kill('SIGKILL')
     child.stdin.on('error', () => {})
     child.on('error', e => { entry.alive = false; fs.appendFileSync(LOG, '❌ 起動できない: ' + e.message + '\n') })
-    child.on('exit', code => { entry.alive = false; if (code && entry.wanted) fs.appendFileSync(LOG, '⚠️ サーバーが止まりました(終了コード ' + code + ')\n') })
+    child.on('exit', (code, signal) => onExit(entry, code, signal))
     proc = entry
     return null
   }
@@ -281,7 +409,7 @@ function start() {
     w.stdin.on('error', () => {})
     entry.write = line => { try { return w.stdin.write(line + '\n'), true } catch (_) { return false } }
     entry.kill = () => w.terminate()
-    w.on('exit', () => { entry.alive = false; log.end() })
+    w.on('exit', code => { log.end(); onExit(entry, code, null) })
     w.on('error', e => { entry.alive = false; fs.appendFileSync(LOG, '❌ ' + e.message + '\n') })
   } else {
     const out = fs.openSync(LOG, 'a')
@@ -292,16 +420,14 @@ function start() {
     entry.kill = () => child.kill('SIGKILL') // (保存して止まるのを待っても止まらなかったとき)
     child.stdin.on('error', () => {})
     child.on('error', e => { entry.alive = false; fs.appendFileSync(LOG, '❌ 起動できない: ' + e.message + '\n') })
-    child.on('exit', code => {
-      entry.alive = false
-      if (code && entry.wanted) fs.appendFileSync(LOG, '⚠️ サーバーが止まりました(終了コード ' + code + ')\n')
-    })
+    child.on('exit', (code, signal) => onExit(entry, code, signal))
   }
   proc = entry
   return null
 }
 
 function stop() {
+  if (cancelRestart()) { note('⏹️ 自動で起動し直すのをやめました'); if (lastCrash) lastCrash.note = '起動し直すのをやめました' }
   if (!running()) return
   const p = proc
   p.wanted = false
@@ -343,6 +469,20 @@ async function handle(req, res, url, send, readBody) {
     return send(res, error ? 400 : 200, error ? { error } : { ok: true })
   }
   if (url.pathname === '/api/mcserver/stop') { stop(); return send(res, 200, { ok: true }) }
+  if (url.pathname === '/api/mcserver/backup') {
+    try { return send(res, 200, { ok: true, backup: await backup('manual') }) } catch (e) { return send(res, 400, { error: e.message }) }
+  }
+  if (url.pathname === '/api/mcserver/restore') {
+    const body = await readBody(req)
+    try { await restoreBackup(body?.id); return send(res, 200, { ok: true }) } catch (e) { return send(res, 400, { error: e.message }) }
+  }
+  if (url.pathname === '/api/mcserver/backup-remove') {
+    const body = await readBody(req)
+    if (busy) return send(res, 400, { error: 'ほかのバックアップの作業が終わるまで待ってください' })
+    const t = targetWorldSafe()
+    if (!t || !backups.remove(t.kind, t.world, body?.id)) return send(res, 404, { error: 'そのバックアップはありません' })
+    return send(res, 200, { ok: true })
+  }
   if (url.pathname === '/api/mcserver/config') {
     const body = await readBody(req)
     if (!body || typeof body !== 'object' || Array.isArray(body)) return send(res, 400, { error: 'bad body' })
@@ -382,4 +522,4 @@ async function handle(req, res, url, send, readBody) {
   return send(res, 404, { error: 'not found' })
 }
 
-module.exports = { handle, status, start, stop, cleanConfig }
+module.exports = { handle, status, start, stop, cleanConfig, running, care }

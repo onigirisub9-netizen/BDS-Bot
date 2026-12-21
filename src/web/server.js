@@ -859,6 +859,13 @@ server.listen(WEB_PORT, WEB_HOST, () => {
 
 // 画面を止めても、起動した bot は止めない(続けて動く)
 process.on('SIGINT', () => process.exit(0))
+// アプリ(APK): bot か自作サーバーが動いている間、1分ごとに印を付ける(BotService が見て、熱・電池の注意を出すか決める)
+if (process.env.BOT_APP === '1') {
+  setInterval(() => {
+    try { if (runningPids().size || require('./mcserver-api').running()) fs.writeFileSync(path.join(DIR, 'working'), String(Date.now())) } catch (_) {}
+  }, 60000).unref()
+}
+
 // アプリ(APK)の「止める」では bot もいっしょに止める(STOP_BOTS_ON_EXIT=1)
 process.on('SIGTERM', () => {
   if (process.env.STOP_BOTS_ON_EXIT === '1') for (const name of runningPids().keys()) stopBot(name)
