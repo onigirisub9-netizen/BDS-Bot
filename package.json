@@ -31,6 +31,6 @@
     "xz-decompress": "^0.2.3"
   },
   "devDependencies": {
-    "javascript-obfuscator": "^4.2.2"
+    "javascript-obfuscator": "^5.12.1"
   }
 }
