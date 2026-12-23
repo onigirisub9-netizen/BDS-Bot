@@ -609,6 +609,11 @@ async function handle(req, res, lan) {
   if (url.pathname.startsWith('/api/music/')) return require('./music-api').handleMusic(req, res, url, send)
   // 🖥️ 自作サーバー(mcserver/)の設定・起動・停止(src/web/mcserver-api.js)
   if (url.pathname === '/api/mcserver' || url.pathname.startsWith('/api/mcserver/')) return require('./mcserver-api').handle(req, res, url, send, readBody)
+  // ☕ Java 版サーバー(本物の Paper・Fabric・Forge など。src/web/javaserver-api.js)
+  if (url.pathname === '/api/javaserver' || url.pathname.startsWith('/api/javaserver/')) return require('./javaserver-api').handle(req, res, url, send, readBody)
+  if (req.method === 'GET' && url.pathname === '/java') {
+    return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'java.html'), 'utf8'), 'text/html; charset=utf-8')
+  }
   if (req.method === 'GET' && url.pathname === '/server') {
     return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'server.html'), 'utf8'), 'text/html; charset=utf-8')
   }
@@ -862,12 +867,15 @@ process.on('SIGINT', () => process.exit(0))
 // アプリ(APK): bot か自作サーバーが動いている間、1分ごとに印を付ける(BotService が見て、熱・電池の注意を出すか決める)
 if (process.env.BOT_APP === '1') {
   setInterval(() => {
-    try { if (runningPids().size || require('./mcserver-api').running()) fs.writeFileSync(path.join(DIR, 'working'), String(Date.now())) } catch (_) {}
+    try { if (runningPids().size || require('./mcserver-api').running() || require('./javaserver-api').running()) fs.writeFileSync(path.join(DIR, 'working'), String(Date.now())) } catch (_) {}
   }, 60000).unref()
 }
 
 // アプリ(APK)の「止める」では bot もいっしょに止める(STOP_BOTS_ON_EXIT=1)
 process.on('SIGTERM', () => {
   if (process.env.STOP_BOTS_ON_EXIT === '1') for (const name of runningPids().keys()) stopBot(name)
-  process.exit(0)
+  // (Java 版サーバーは別のプロセスなので、ワールドを保存して止まるのを待ってから終わる)
+  const js = require.cache[require.resolve('./javaserver-api')]
+  if (js && js.exports.running()) js.exports.shutdown(30000).finally(() => process.exit(0))
+  else process.exit(0)
 })

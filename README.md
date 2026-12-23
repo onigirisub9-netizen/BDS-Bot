@@ -40,6 +40,15 @@ Minecraft 統合版(Bedrock Edition)の **bot** と、**自作サーバー** の
 - ワールドのバックアップ(今すぐ・1日1回自動)と「戻す」、落ちたときの理由の説明と自動の起動し直し
 - Android では、bot やサーバーが動いている間、本体が熱いとき・電池が少ないときに通知
 
+### ☕ Java 版サーバー(本物。管理画面の「☕ Java 版サーバー」)
+- バニラ・Paper・Fabric・Quilt・Forge・NeoForge の本物のサーバーを、スマホ(Android)や PC から入れて動かす。Minecraft 1.18 以降の正式版
+- MOD(Paper はプラグイン)の .jar を入れる・オン/オフ・消す。前提 MOD が足りない・版やローダーが合わない MOD を知らせる
+- ワールドをいくつも持てる・コンソール(よく使うコマンドを選べる)・参加中の人・server.properties の設定・毎日のバックアップと「戻す」
+- 落ちたら理由(MOD が合わない・ポート・メモリ)を出して、10秒後に起動し直す(10分に3回まで。起動の途中で MOD のせいで落ちたときはしない)
+- Android では Termux の Java を、PocketCube Server と同じやり方(`/system/bin/linker64` で起動)で動かします。Java とサーバー本体は、初めて準備するときに公式の配布元からダウンロードします(数百MB)。PC では入っている Java を使います
+- Minecraft の EULA は、使う人が画面で読んで自分でチェックします(アプリが代わりに同意することはありません)
+- 遊ぶ側(PC)には、正規に買った Minecraft: Java Edition と、同じ MOD が要ります
+
 ### そのほか
 - 自作 Nukkit・Nukkit-MOT(Java)・PMMP(PHP)
 - アドオン版の bot(`addon/`)

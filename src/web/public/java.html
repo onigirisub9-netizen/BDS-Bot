@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Java 版サーバー</title>
+<script src="/adaptive.js"></script>
+<link rel="apple-touch-icon" href="/icon.png">
+<style>
+  :root { --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #667085; --line: #e3e6eb; --accent: #2f6fde; --accent-text: #fff; --ok: #1a8f4c; --warn: #b26a00; --bad: #c4362c; --code: #eef2fb; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14171c; --card: #1d2128; --text: #e7eaf0; --muted: #98a1b2; --line: #2c323c; --accent: #5b8ff0; --accent-text: #0d1117; --ok: #4cc584; --warn: #e3a33b; --bad: #f0706a; --code: #222b3b; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 4px 0 16px; }
+  h2 { font-size: 15px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .spread { justify-content: space-between; }
+  .muted { color: var(--muted); }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--warn); }
+  .dot.on { background: var(--ok); } .dot.off { background: var(--muted); } .dot.bad { background: var(--bad); }
+  input, select, button { font: inherit; border-radius: 8px; border: 1px solid var(--line); padding: 8px 12px; background: var(--card); color: var(--text); min-height: 40px; }
+  input { min-width: 0; }
+  input[type=checkbox] { min-height: auto; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button.danger { color: var(--bad); }
+  button.small { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center; }
+  .grid label { color: var(--muted); font-size: 14px; }
+  pre { margin: 8px 0 0; background: var(--code); border-radius: 8px; padding: 8px 10px; font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; overflow: auto; }
+  #console { height: 340px; }
+  .l-warn { color: var(--warn); } .l-error { color: var(--bad); } .l-app { color: var(--accent); }
+  .item { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; background: var(--bg); }
+  .item.click { cursor: pointer; }
+  .item.sel { border-color: var(--accent); outline: 2px solid var(--accent); }
+  .addr { font: 700 17px/1.4 ui-monospace, Menlo, monospace; }
+  .note { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  .warnbox { border: 1px solid var(--warn); border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: 14px; }
+  .badbox { border: 1px solid var(--bad); border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: 14px; }
+  .error { color: var(--bad); font-size: 14px; min-height: 1em; }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tabs button { min-height: 34px; padding: 4px 12px; }
+  .tabs button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 6px; }
+  .bar > div { height: 100%; background: var(--accent); transition: width .3s; }
+  .tag { display: inline-block; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; margin-left: 4px; color: var(--muted); }
+  .versions { max-height: 260px; overflow: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+  .versions button { min-height: 34px; padding: 4px 10px; }
+  .versions button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  a { color: var(--accent); text-decoration: none; }
+  dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); max-width: 560px; width: calc(100% - 32px); }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+</style>
+</head>
+<body>
+<main>
+  <div class="row spread"><h1>☕ Java 版サーバー</h1><span class="row"><a href="/server">🖥️ 自作サーバー</a><a href="/">← bot の管理</a></span></div>
+  <div id="down"></div>
+  <div id="view"></div>
+</main>
+<dialog id="dlg"><div id="dlgBody"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button id="dlgClose">閉じる</button></div></dialog>
+<script>
+'use strict'
+// しくみは PocketCube Server(MIT・しろのAIあそびば)と同じ: Termux の Java を linker64 で動かし、サーバー本体は公式の配布元から取る
+const $ = s => document.querySelector(s)
+const api = (method, url, body) => fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Bot-UI': '1' }, body: body && JSON.stringify(body) }).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok && !j.error) j.error = 'HTTP ' + r.status; return j })
+const GET = u => api('GET', '/api/javaserver' + u)
+const POST = (u, b) => api('POST', '/api/javaserver' + u, b || {})
+// 画面の部品を作る(文字はすべて textContent で入れる。jar やログの中の文字を HTML として読まない)
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag)
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v)
+    else if (k === 'class') e.className = v
+    else if (k === 'style') e.style.cssText = v
+    else if (k in e && typeof v !== 'string') e[k] = v
+    else e.setAttribute(k, v === true ? '' : v)
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c)))
+  return e
+}
+const fmtTime = t => { const d = new Date(t); return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }
+const mb = n => n >= 1024 ? (n / 1024).toFixed(1) + 'GB' : Math.round(n) + 'MB'
+const flat = kids => kids.flat(3).filter(k => k != null && k !== false)
+function show(...kids) { const v = $('#view'); v.replaceChildren(...flat(kids)) }
+function dialog(...kids) { $('#dlgBody').replaceChildren(...flat(kids)); if (!$('#dlg').open) $('#dlg').showModal() }
+// 操作の結果のひと言(描き直しても8秒は消えない)
+let flash = null
+function say(text) { flash = { text, until: Date.now() + 8000 }; const el = document.getElementById('flash'); if (el) el.textContent = text }
+const flashText = () => flash && flash.until > Date.now() ? flash.text : ''
+$('#dlgClose').onclick = () => $('#dlg').close()
+function errBox(msg) { return h('div', { class: 'error' }, msg || '') }
+
+let S = null // /api/javaserver の答え
+let route = () => {}
+// (古い答えで新しい様子を上書きしない)
+let refreshSeq = 0
+async function refresh() { const n = ++refreshSeq; const r = await GET('/').catch(() => null); if (n === refreshSeq && r && !r.error) S = r; return r && !r.error ? S : null }
+
+// ---- 落ちたときの知らせ ----
+let seenDown = 0
+function renderDown() {
+  const d = S && S.server.lastDown
+  const box = $('#down')
+  if (!d) { box.replaceChildren(); return }
+  const r = d.reason
+  const kids = [h('b', {}, '「' + d.name + '」が止まりました(終了コード ' + d.code + ')'), h('br')]
+  if (r) { kids.push(r.summary); if (r.details.length) kids.push(h('pre', { style: 'height:auto;max-height:160px' }, r.details.join('\n'))) }
+  if (S.server.autoRestartAt) kids.push(h('div', { class: 'row', style: 'margin-top:6px' }, Math.max(0, Math.ceil((S.server.autoRestartAt - Date.now()) / 1000)) + '秒後に自動で再起動します', h('button', { class: 'small', onclick: () => POST('/restart-now', { id: d.id }).then(tick) }, 'すぐ再起動'), h('button', { class: 'small danger', onclick: () => POST('/cancel-restart', { id: d.id }).then(tick) }, 'やめる')))
+  kids.push(h('div', { class: 'row', style: 'margin-top:6px' }, h('button', { class: 'small', onclick: () => openReport(d.id, d.report || 'latest.log') }, d.report ? 'クラッシュレポートを開く' : 'ログを開く'), r && r.modProblem ? h('button', { class: 'small', onclick: () => { location.hash = '#/w/' + d.id + '/mods' } }, 'MOD を見る') : null))
+  box.replaceChildren(h('div', { class: 'badbox' }, ...kids))
+  if (d.time > seenDown && seenDown) { try { navigator.vibrate && navigator.vibrate(200) } catch (_) {} }
+  seenDown = d.time
+}
+
+async function openReport(id, name) {
+  const r = await GET('/report?id=' + encodeURIComponent(id) + '&name=' + encodeURIComponent(name))
+  if (r.error) return dialog(h('p', {}, r.error))
+  dialog(h('h2', {}, (name === 'latest.log' ? 'ログ' : 'クラッシュレポート') + '(' + r.name + ')'),
+    r.hints.length ? [h('b', {}, '手がかり'), h('pre', { style: 'height:auto;max-height:180px' }, r.hints.join('\n')), h('p', { class: 'note' }, 'MOD 名が出ていたら、その MOD を外すか、版を合わせると直ることが多いです')] : null,
+    h('b', {}, '全文'), h('pre', { style: 'height:320px' }, r.text),
+    h('button', { class: 'small', onclick: () => { try { navigator.clipboard.writeText(r.text).then(() => say('コピーしました'), () => say('コピーできませんでした(この画面では使えません)')) } catch (_) { say('コピーできませんでした(この画面では使えません)') } } }, 'コピー'))
+}
+
+// ---- ホーム: ワールドの一覧と設定 ----
+function serverCard() {
+  const sv = S.server
+  const p = S.profiles.find(x => x.id === sv.profileId)
+  const live = sv.state !== 'idle'
+  const kids = [h('h2', {}, '状態'),
+    h('div', { class: 'row spread' }, h('span', {}, h('span', { class: 'dot ' + (sv.state === 'running' ? 'on' : live ? '' : 'off') }), sv.stateLabel + (live && p ? '(' + p.name + ')' : '')),
+      live ? h('span', { class: 'row' }, h('button', { onclick: () => { location.hash = '#/w/' + sv.profileId + '/console' } }, '開く'), h('button', { class: 'danger', onclick: () => POST('/stop', { id: sv.profileId }).then(tick) }, '■ 止める')) : null)]
+  if (sv.state === 'running') {
+    kids.push(h('div', { class: 'note' }, '同じ Wi-Fi の人はここに入れます(Java 版):'), h('div', { class: 'addr' }, S.address || '(アドレスが分かりません)'))
+    kids.push(h('div', { class: 'note' }, [sv.tps != null ? 'TPS ' + sv.tps.toFixed(1) : null, sv.memoryMb ? 'メモリ ' + mb(sv.memoryMb) : null, sv.players.length + '人が参加中', sv.lagWarnings ? '重い警告 ' + sv.lagWarnings + '回' : null].filter(Boolean).join(' ・ ')))
+  }
+  if (S.install && !S.install.done) kids.push(h('div', { class: 'note' }, '準備中: ' + (S.install.javaText || '') + ' ' + (S.install.loaderText || '')))
+  return h('section', {}, ...kids)
+}
+
+function home() {
+  if (!S.supported) return show(h('section', {}, h('p', {}, 'この端末(iPad など)では Java 版サーバーは動かせません。')))
+  const list = S.profiles.map(p => h('div', { class: 'item click', onclick: () => { location.hash = '#/w/' + p.id + '/' + (p.installed ? 'console' : 'prepare') } },
+    h('div', { class: 'row spread' }, h('b', {}, p.name), h('span', { class: 'muted', style: 'font-size:13px' }, p.running ? '▶ 動作中' : !p.installed ? '準備がまだ' : !p.eula ? 'EULA の同意がまだ' : p.lastPlayed ? '最後に遊んだ: ' + fmtTime(p.lastPlayed) : '')),
+    h('div', { class: 'muted', style: 'font-size:13px' }, p.description + ' ・ Java ' + p.java)))
+  const st = S.settings
+  const mem = h('input', { type: 'range', min: 1024, max: st.maxMemoryMb, step: 256, value: st.memoryMb, style: 'width:100%' })
+  const memLabel = h('span', {}, mb(st.memoryMb))
+  mem.oninput = () => { memLabel.textContent = mb(Number(mem.value)) }
+  mem.onchange = () => POST('/settings', { memoryMb: Number(mem.value) }).then(tick)
+  const chk = (k, label) => h('label', { class: 'row', style: 'gap:6px;font-size:14px' }, h('input', { type: 'checkbox', checked: !!st[k], onchange: e => POST('/settings', { [k]: e.target.checked }).then(tick) }), label)
+  const keep = h('input', { type: 'number', min: 1, max: 50, value: st.keepBackups, style: 'width:80px', onchange: e => POST('/settings', { keepBackups: Number(e.target.value) }).then(tick) })
+  show(serverCard(),
+    h('section', {}, h('div', { class: 'row spread' }, h('h2', {}, 'ワールド'), h('button', { class: 'primary', onclick: () => { location.hash = '#/new' } }, '+ 新しいワールド')),
+      list.length ? list : h('p', { class: 'muted' }, 'まだありません。「新しいワールド」から作ってください。'),
+      h('p', { class: 'note' }, S.android ? 'Java とサーバー本体は、初めて準備するときに公式の配布元からダウンロードします(数百MB)。Wi-Fi がおすすめです。遊ぶ側(PC)には、正規に買った Minecraft: Java Edition が要ります。' : 'この PC に入っている Java を使います。サーバー本体は、準備するときに公式の配布元からダウンロードします。')),
+    h('section', {}, h('h2', {}, '設定(全部のワールドで共通)'),
+      h('div', { class: 'grid' }, h('label', {}, 'メモリ上限'), h('div', {}, mem, memLabel, h('div', { class: 'note' }, 'MOD が多いときは多めに。端末のメモリより大きくすると落ちやすくなります(この端末で選べるのは ' + mb(st.maxMemoryMb) + ' まで)')),
+        h('label', {}, 'バックアップ'), h('div', { class: 'row' }, keep, '個まで残す')),
+      h('div', { class: 'row', style: 'margin-top:8px;gap:16px' }, chk('autoRestart', '落ちたら自動で再起動(10分に3回まで)'), chk('autoBackup', '毎日のバックアップ(朝4時台・動いているワールド)')),
+      S.android ? h('p', { class: 'note' }, 'サーバーが勝手に止まるとき: アプリの「電池の最適化」を外す・最近使ったアプリの一覧でロックする。ログに signal 9 や終了コード 137 が出るときは、Android の「子プロセスの制限」が原因かもしれません(PC から adb shell "settings put global settings_enable_monitor_phantom_procs false" で切れます。Android 14 以降は開発者向けオプションの「子プロセスの制限を無効にする」)。') : null))
+}
+
+// ---- 新しいワールド(1/3 遊び方・2/3 版・3/3 準備) ----
+const draft = { type: null, mc: null, loader: null, name: '' }
+function newWorld() {
+  const types = S.types.map(t => h('div', { class: 'item click' + (draft.type === t.id ? ' sel' : ''), onclick: () => { draft.type = t.id; draft.mc = null; draft.loader = null; pickVersion() } },
+    h('b', {}, t.label), h('div', { class: 'muted', style: 'font-size:13px' }, t.desc)))
+  show(h('section', {}, h('h2', {}, '1/3 遊び方を選ぶ'), types, h('p', { class: 'note' }, 'MOD を使いたいときは Forge・NeoForge・Fabric・Quilt、プラグインなら Paper。遊ぶ側(PC)にも同じ MOD とローダーが要ります(Paper のプラグインは要りません)。')),
+    h('button', { onclick: () => { location.hash = '#/' } }, '← 戻る'))
+}
+async function pickVersion() {
+  const t = S.types.find(x => x.id === draft.type)
+  const box = h('div', { class: 'versions' }, h('span', { class: 'muted' }, '読み込んでいます…'))
+  const loaderBox = h('div', {})
+  const err = errBox()
+  const name = h('input', { value: draft.name || t.label + ' のワールド', maxlength: 40, style: 'width:100%' })
+  const next = h('button', { class: 'primary', disabled: true }, '次へ(準備)')
+  show(h('section', {}, h('h2', {}, '2/3 ' + t.label + ' の Minecraft の版を選ぶ'), box, loaderBox, err,
+    h('div', { class: 'grid', style: 'margin-top:10px' }, h('label', {}, 'ワールドの名前'), name)),
+  h('div', { class: 'row' }, h('button', { onclick: newWorld }, '← 戻る'), next))
+  const r = await GET('/versions?type=' + t.id)
+  if (r.error) { box.replaceChildren(); err.textContent = r.error; box.append(h('button', { onclick: pickVersion }, '読み直す')); return }
+  let creating = false, loadSeq = 0
+  const ready = () => { next.disabled = creating || !(draft.mc && (t.id === 'vanilla' || draft.loader)) }
+  const loadLoader = async mc => {
+    const n = ++loadSeq // (前に選んだ版・種類の答えが、あとから来ても使わない)
+    loaderBox.replaceChildren(h('p', { class: 'muted' }, '読み込んでいます…'))
+    const l = await GET('/versions?type=' + t.id + '&mc=' + encodeURIComponent(mc)).catch(e => ({ error: e.message }))
+    if (n !== loadSeq || draft.mc !== mc || draft.type !== t.id || !document.body.contains(loaderBox)) return
+    if (l.error) { loaderBox.replaceChildren(errBox(l.error)); return }
+    draft.loader = l.recommended
+    const javaNote = h('p', { class: 'note' }, 'この版には Java ' + l.java + ' を使います(アプリが決めます)。')
+    if (t.id === 'vanilla') { loaderBox.replaceChildren(javaNote); ready(); return }
+    const sel = h('select', { onchange: e => { draft.loader = e.target.value; ready() } }, l.versions.map(v => h('option', { value: v, selected: v === l.recommended }, v + (v === l.recommended ? '(おすすめ)' : ''))))
+    loaderBox.replaceChildren(h('div', { class: 'grid', style: 'margin-top:10px' }, h('label', {}, t.id === 'paper' ? 'ビルド' : t.label + ' の版'), sel), javaNote)
+    ready()
+  }
+  box.replaceChildren(...r.versions.map(v => h('button', { class: draft.mc === v ? 'on' : '', onclick: e => { draft.mc = v; draft.loader = null; for (const b of box.children) b.classList.toggle('on', b === e.target); ready(); loadLoader(v) } }, v)))
+  next.onclick = async () => {
+    if (creating) return
+    creating = true; next.disabled = true
+    draft.name = name.value
+    const c = await POST('/create', { name: name.value, type: t.id, mc: draft.mc, loader: draft.loader }).catch(e => ({ error: e.message }))
+    creating = false
+    if (c.error) { err.textContent = c.error; ready(); return }
+    draft.type = draft.mc = draft.loader = null; draft.name = ''
+    await refresh()
+    location.hash = '#/w/' + c.profile.id + '/prepare'
+  }
+}
+
+// ---- 1つのワールド ----
+let W = null, wTab = 'console', logSeq = 0, logBox = null, logId = null
+const TABS = [['console', 'コンソール'], ['players', 'プレイヤー'], ['mods', 'MOD'], ['props', '設定'], ['backups', 'バックアップ'], ['reports', 'レポート']]
+let worldSeq = 0
+async function world(id, tab, onlyControls) {
+  const n = ++worldSeq
+  const w = await GET('/profile?id=' + encodeURIComponent(id)).catch(e => ({ error: e.message }))
+  // (あとから頼んだ画面・ほかの画面に移っていたら出さない)
+  if (n !== worldSeq || !location.hash.startsWith('#/w/' + id)) return
+  W = w
+  if (onlyControls && W.profile && document.getElementById('ctl')) { document.getElementById('ctl').replaceWith(controls(W.profile)); return }
+  if (W.error) return show(h('section', {}, W.error), h('button', { onclick: () => { location.hash = '#/' } }, '← 戻る'))
+  const p = W.profile
+  if (!p.installed || tab === 'prepare') return prepare(p)
+  wTab = tab || 'console'
+  const tabs = h('div', { class: 'tabs' }, TABS.filter(([k]) => k !== 'mods' || p.hasAddons).map(([k, label]) => h('button', { class: wTab === k ? 'on' : '', onclick: () => { location.hash = '#/w/' + p.id + '/' + k } }, k === 'mods' ? p.addonWord : label)))
+  const body = { console: consoleTab, players: playersTab, mods: modsTab, props: propsTab, backups: backupsTab, reports: reportsTab }[wTab] || consoleTab
+  show(h('div', { class: 'row spread', style: 'margin-bottom:8px' }, h('div', {}, h('b', { style: 'font-size:17px' }, p.name), h('div', { class: 'muted', style: 'font-size:13px' }, p.description + ' ・ Java ' + p.java)), h('button', { onclick: () => { location.hash = '#/' } }, '← 一覧')),
+    controls(p), tabs, body(p))
+}
+
+function controls(p) {
+  const sv = S.server
+  const mine = sv.profileId === p.id && sv.state !== 'idle'
+  const other = sv.state !== 'idle' && sv.profileId !== p.id
+  const err = h('div', { class: 'error', id: 'flash' }, flashText())
+  const act = (u, b) => POST(u, b).then(r => { say(r.error || ''); tick() })
+  const start = h('button', { class: 'primary', disabled: other || mine || !p.eula, onclick: () => act('/start', { id: p.id }) }, '▶ 起動')
+  const kids = [h('div', { class: 'row spread' }, h('span', {}, h('span', { class: 'dot ' + (mine && sv.state === 'running' ? 'on' : mine ? '' : 'off') }), mine ? sv.stateLabel : '止まっています'),
+    h('span', { class: 'row' }, mine ? h('button', { onclick: () => act('/restart', { id: p.id }) }, '↻ 再起動') : start, mine ? h('button', { class: 'danger', onclick: () => act('/stop', { id: p.id }) }, '■ 止める') : null))]
+  if (other) kids.push(h('p', { class: 'note' }, 'ほかのワールドが動いています。止めてから起動してください(同時に動かせるのは1つです)。'))
+  if (!p.eula) kids.push(h('p', { class: 'note' }, h('a', { href: '#/w/' + p.id + '/prepare' }, 'EULA に同意する'), ' と起動できます。'))
+  if (mine && sv.state === 'running') kids.push(h('div', { class: 'note' }, '同じ Wi-Fi の人はここに入れます: ', h('span', { class: 'addr' }, S.address || '?'), ' ・ ' + [sv.tps != null ? 'TPS ' + sv.tps.toFixed(1) : null, sv.memoryMb ? 'メモリ ' + mb(sv.memoryMb) : null].filter(Boolean).join(' ・ ')))
+  kids.push(err)
+  return h('section', { id: 'ctl' }, ...kids)
+}
+
+function prepare(p) {
+  const pr = S.install && S.install.id === p.id ? S.install : null
+  const busy = S.installing === p.id
+  const kids = [h('h2', {}, '3/3 準備(Java・サーバー本体・EULA)'), h('p', {}, p.description + ' ・ Java ' + p.java)]
+  if (pr) {
+    kids.push(h('div', { class: 'note' }, pr.stage), h('div', {}, pr.javaText || ''), h('div', {}, pr.loaderText || ''))
+    if (pr.loaderFraction >= 0 && !pr.done) kids.push(h('div', { class: 'bar' }, h('div', { style: 'width:' + Math.round(pr.loaderFraction * 100) + '%' })))
+    if (pr.error) kids.push(h('div', { class: 'badbox' }, '準備できませんでした: ' + pr.error))
+  }
+  if (!p.installed || pr?.error) kids.push(h('button', { class: 'primary', disabled: busy || !!S.installing, onclick: () => POST('/setup', { id: p.id }).then(r => { if (r.error) alert(r.error); tick() }) }, busy ? '準備中…' : pr?.error ? 'もう一度やる' : '準備する(ダウンロード)'))
+  else kids.push(h('p', {}, '✅ 準備ができています。'), h('button', { class: 'small', disabled: busy || S.server.profileId === p.id && S.server.state !== 'idle', onclick: () => confirm('サーバー本体を入れ直しますか?(ワールドと MOD はそのまま)') && POST('/setup', { id: p.id }).then(tick) }, '入れ直す'))
+  const eula = h('section', {}, h('h2', {}, 'Minecraft の EULA(利用規約)'),
+    h('p', {}, 'サーバーを動かすには、Minecraft の EULA に同意する必要があります。', h('a', { href: 'https://aka.ms/MinecraftEULA', target: '_blank', rel: 'noopener' }, 'EULA を読む'), '。読んで同意できるときだけ、ご自身でチェックを入れてください(アプリが代わりにチェックすることはありません)。'),
+    h('label', { class: 'row', style: 'gap:6px' }, h('input', { type: 'checkbox', checked: p.eula, onchange: e => POST('/eula', { id: p.id, accepted: e.target.checked }).then(tick) }), 'EULA を読んで同意します'))
+  const go = p.installed && p.eula ? h('button', { class: 'primary', onclick: () => { location.hash = '#/w/' + p.id + '/console' } }, '起動の画面へ') : null
+  show(h('section', {}, ...kids), eula, h('div', { class: 'row' }, h('button', { onclick: () => { location.hash = '#/' } }, '← 一覧'), go))
+}
+
+// コンソール
+function consoleTab(p) {
+  // (同じワールドならログの欄を使い回す。描き直しても読んでいる所が動かない)
+  if (!logBox || logId !== p.id) { logBox = h('pre', { id: 'console' }); logSeq = 0; logId = p.id; cmdDraft = '' }
+  pollLog()
+  const input = h('input', { placeholder: 'コマンド(/ は付けなくてよい)', style: 'flex:1', enterkeyhint: 'send', value: cmdDraft })
+  input.oninput = () => { cmdDraft = input.value }
+  const send = async () => { const line = input.value.trim(); if (!line) return; input.value = ''; cmdDraft = ''; const r = await POST('/cmd', { id: p.id, line }); if (r.error) say(r.error); pollLog() }
+  input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) send() } // (日本語の変換を決める Enter では送らない)
+  const pick = () => {
+    const who = h('input', { placeholder: 'プレイヤー名({p} に入ります)', value: (S.server.players[0] || {}).name || '' })
+    dialog(h('h2', {}, 'よく使うコマンド'), h('p', { class: 'note' }, '選ぶと入力欄に入ります。送るのはあなたです。'), who,
+      ...W.commands.map(g => [h('h2', { style: 'margin-top:10px' }, g.name), h('div', { class: 'row' }, g.items.map(([label, tpl]) => h('button', { class: 'small', onclick: () => { input.value = tpl.split('{p}').join(/^[A-Za-z0-9_]{2,16}$/.test(who.value.trim()) ? who.value.trim() : '{p}'); cmdDraft = input.value; $('#dlg').close(); input.focus() } }, label)))]))
+  }
+  return h('section', {}, logBox, h('div', { class: 'row', style: 'margin-top:8px;flex-wrap:nowrap' }, h('button', { onclick: pick, title: 'よく使うコマンド' }, '+'), input, h('button', { class: 'primary', onclick: send }, '送る')))
+}
+let polling = false, cmdDraft = ''
+async function pollLog() {
+  if (!logBox || !document.body.contains(logBox) || polling) return
+  polling = true
+  const box = logBox
+  const r = await GET('/log?from=' + logSeq).catch(() => null)
+  polling = false
+  if (!r || !r.lines || box !== logBox) return
+  if (r.seq < logSeq) { logSeq = 0; logBox.replaceChildren(); return pollLog() }
+  const atBottom = logBox.scrollTop + logBox.clientHeight >= logBox.scrollHeight - 30
+  for (const l of r.lines) logBox.append(h('div', { class: 'l-' + l.level }, l.text))
+  while (logBox.childNodes.length > 1500) logBox.firstChild.remove()
+  logSeq = r.seq
+  if (atBottom) logBox.scrollTop = logBox.scrollHeight
+}
+
+function playersTab(p) {
+  const sv = S.server
+  const mine = sv.profileId === p.id && sv.state === 'running'
+  const act = (cmd) => POST('/cmd', { id: p.id, line: cmd }).then(r => r.error && alert(r.error))
+  const list = mine && sv.players.length ? sv.players.map(pl => h('div', { class: 'item' }, h('div', { class: 'row spread' }, h('b', {}, pl.name), h('span', { class: 'muted', style: 'font-size:13px' }, fmtTime(pl.since) + ' から')),
+    h('div', { class: 'row', style: 'margin-top:6px' }, [['OP にする', 'op'], ['OP を外す', 'deop'], ['キック', 'kick'], ['ホワイトリストに追加', 'whitelist add']].map(([l, c]) => h('button', { class: 'small', disabled: !/^[A-Za-z0-9_]{2,16}$/.test(pl.name), onclick: () => act(c + ' ' + pl.name) }, l))))) : h('p', { class: 'muted' }, mine ? 'だれもいません' : 'サーバーが動いていません')
+  const name = h('input', { placeholder: 'プレイヤー名', maxlength: 16 })
+  const byName = c => { const n = name.value.trim(); if (!/^[A-Za-z0-9_]{2,16}$/.test(n)) return alert('名前は英数字と _ の 2〜16 文字です'); act(c + ' ' + n) }
+  return h('div', {}, h('section', {}, h('h2', {}, '参加中の人'), list),
+    h('section', {}, h('h2', {}, '名前で操作(動いている間)'), h('div', { class: 'row' }, name, h('button', { class: 'small', disabled: !mine, onclick: () => byName('whitelist add') }, 'ホワイトリストに追加'), h('button', { class: 'small', disabled: !mine, onclick: () => byName('whitelist remove') }, '外す'), h('button', { class: 'small', disabled: !mine, onclick: () => byName('op') }, 'OP'), h('button', { class: 'small', disabled: !mine, onclick: () => byName('ban') }, 'BAN'), h('button', { class: 'small', disabled: !mine, onclick: () => byName('pardon') }, 'BAN を解く')),
+      h('p', { class: 'note' }, '外に公開するときは、設定でホワイトリストをオンにしてください。知らない人が入れなくなります。')))
+}
+
+function modsTab(p) {
+  const err = errBox()
+  const file = h('input', { type: 'file', accept: '.jar', multiple: true, style: 'display:none' })
+  file.onchange = async () => {
+    for (const f of file.files) {
+      err.textContent = f.name + ' を入れています…'
+      const r = await fetch('/api/javaserver/upload?id=' + encodeURIComponent(p.id) + '&name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Bot-UI': '1' }, body: f }).then(async x => { const j = await x.json().catch(() => ({})); if (!x.ok && !j.error) j.error = 'HTTP ' + x.status; return j }).catch(e => ({ error: e.message }))
+      if (r.error) { say(f.name + ': ' + r.error); err.textContent = r.error; break }
+      say(r.problem ? f.name + ' を入れました。ただし: ' + r.problem : f.name + ' を入れました' + (r.restart ? '(再起動すると読み込まれます)' : ''))
+    }
+    file.value = ''
+    world(p.id, 'mods')
+  }
+  const mod = m => h('div', { class: 'item' }, h('div', { class: 'row spread' }, h('span', {}, h('b', { style: m.enabled ? '' : 'opacity:.5' }, m.name), m.library ? h('span', { class: 'tag' }, '前提MOD') : null, m.kinds.map(k => h('span', { class: 'tag' }, k))),
+    h('span', { class: 'row' }, h('label', { class: 'row', style: 'gap:4px;font-size:13px' }, h('input', { type: 'checkbox', checked: m.enabled, onchange: e => POST('/mod', { id: p.id, file: m.file, enabled: e.target.checked }).then(r => { if (r.error) alert(r.error); world(p.id, 'mods') }) }), 'オン'),
+      h('button', { class: 'small danger', onclick: () => confirm(m.name + ' を消しますか?') && POST('/mod', { id: p.id, file: m.file, remove: true }).then(() => world(p.id, 'mods')) }, '消す'))),
+    h('div', { class: 'muted', style: 'font-size:12px' }, m.file), m.problem ? h('div', { class: 'warnbox' }, m.problem) : null)
+  return h('section', {}, h('div', { class: 'row spread' }, h('h2', {}, p.addonWord + '(' + W.mods.length + ')'), h('button', { class: 'primary', onclick: () => file.click() }, '+ .jar を追加')), file, err,
+    W.modProblems.length ? h('div', { class: 'warnbox' }, h('b', {}, '気をつけること'), h('ul', { style: 'margin:4px 0 0;padding-left:20px' }, W.modProblems.map(x => h('li', {}, x)))) : null,
+    W.mods.length ? W.mods.map(mod) : h('p', { class: 'muted' }, 'まだありません'),
+    h('p', { class: 'note' }, p.type === 'paper' ? 'プラグインの .jar を入れます。遊ぶ側には要りません。' : '遊ぶ PC 側にも同じ MOD が要ります。配布元がはっきりしているものだけを入れてください。入れたり外したりしたら、再起動すると反映されます。'))
+}
+
+// (まだ一度も起動していないときの、サーバーの初めの値。空のまま保存して、オンラインモードを切ってしまわないように)
+const PROP_DEFAULTS = { motd: 'A Minecraft Server', gamemode: 'survival', difficulty: 'easy', 'max-players': '20', 'view-distance': '10', 'simulation-distance': '10', 'spawn-protection': '16', 'level-seed': '', pvp: 'true', 'white-list': 'false', 'enforce-whitelist': 'false', 'online-mode': 'true' }
+function propsTab(p) {
+  const v = { ...PROP_DEFAULTS, ...W.props }
+  const f = {}
+  const row = (k, label, input) => { f[k] = input; return [h('label', {}, label), input] }
+  const bool = k => h('input', { type: 'checkbox', checked: String(v[k]) === 'true' })
+  const sel = (k, opts) => h('select', {}, opts.map(([val, l]) => h('option', { value: val, selected: v[k] === val }, l)))
+  const num = (k, min, max) => h('input', { type: 'number', min, max, value: v[k] ?? '' })
+  const err = errBox()
+  return h('section', {}, h('h2', {}, 'server.properties'),
+    Object.keys(v).length ? null : h('p', { class: 'note' }, '一度起動すると、ここに今の設定が出ます(それまでに変えた項目は最初の起動で使われます)。'),
+    h('div', { class: 'grid' },
+      row('motd', 'サーバーの説明', h('input', { value: v.motd || '', maxlength: 59 })),
+      row('gamemode', 'ゲームモード', sel('gamemode', [['survival', 'サバイバル'], ['creative', 'クリエイティブ'], ['adventure', 'アドベンチャー'], ['spectator', 'スペクテイター']])),
+      row('difficulty', '難易度', sel('difficulty', [['peaceful', 'ピース'], ['easy', 'イージー'], ['normal', 'ノーマル'], ['hard', 'ハード']])),
+      row('max-players', '最大人数', num('max-players', 1, 200)),
+      row('view-distance', '描画距離', num('view-distance', 3, 32)),
+      row('simulation-distance', '動く範囲', num('simulation-distance', 3, 32)),
+      row('spawn-protection', 'スポーン保護', num('spawn-protection', 0, 64)),
+      row('level-seed', 'シード(新しいワールドだけ)', h('input', { value: v['level-seed'] || '', maxlength: 40 })),
+      row('pvp', 'PvP', bool('pvp')),
+      row('white-list', 'ホワイトリスト', bool('white-list')),
+      row('enforce-whitelist', 'リストにない人を追い出す', bool('enforce-whitelist')),
+      row('online-mode', 'オンラインモード', bool('online-mode'))),
+    h('p', { class: 'note' }, 'オンラインモードは true のままにしてください。false にすると、他人の名前で入られることがあります(オフラインの bot を入れたいときだけ、ホワイトリストと一緒に)。'),
+    err,
+    h('div', { class: 'row' }, h('button', { class: 'primary', onclick: async e => {
+      const btn = e.target
+      if (btn.disabled) return
+      // (変えた項目だけ送る)
+      const props = {}
+      for (const [k, el] of Object.entries(f)) { const val = el.type === 'checkbox' ? el.checked : el.value; if (String(val) !== String(v[k] ?? '')) props[k] = val }
+      if (!Object.keys(props).length) { err.textContent = '変えた所はありません'; return }
+      btn.disabled = true // (保存が終わるまで次を送らない)
+      const r = await POST('/props', { id: p.id, props }).catch(e => ({ error: e.message }))
+      btn.disabled = false
+      err.textContent = r.error || ('保存しました' + (r.restart ? '。再起動すると反映されます' : ''))
+      if (!r.error) { W.props = r.props; Object.assign(v, PROP_DEFAULTS, r.props) } // (比べる元も新しくする)
+    } }, '保存')),
+    h('hr', { style: 'border:none;border-top:1px solid var(--line);margin:16px 0' }),
+    h('h2', {}, 'このワールド'),
+    h('div', { class: 'row' }, h('button', { class: 'small', onclick: async () => { const n = prompt('新しい名前', p.name); if (n) { await POST('/rename', { id: p.id, name: n }); world(p.id, 'props') } } }, '名前を変える'),
+      h('button', { class: 'small', onclick: () => { location.hash = '#/w/' + p.id + '/prepare' } }, '準備・EULA'),
+      h('button', { class: 'small danger', onclick: async () => { const n = prompt('ワールドとバックアップを全部消します。元に戻せません。消すならワールドの名前「' + p.name + '」を入れてください'); if (n == null) return; const r = await POST('/remove', { id: p.id, confirm: n }); if (r.error) return alert(r.error); location.hash = '#/' } }, 'ワールドを消す')))
+}
+
+function backupsTab(p) {
+  const err = errBox()
+  const sv = S.server
+  const live = sv.profileId === p.id && sv.state !== 'idle'
+  const reason = { manual: '手動', auto: '毎日', before: '戻す前' }
+  return h('section', {}, h('div', { class: 'row spread' }, h('h2', {}, 'バックアップ'), h('button', { class: 'primary', disabled: sv.backingUp, onclick: async e => { e.target.disabled = true; err.textContent = 'バックアップしています…'; const r = await POST('/backup', { id: p.id }).catch(x => ({ error: x.message })); say(r.error || 'バックアップしました'); e.target.disabled = false; if (location.hash.startsWith('#/w/' + p.id + '/backups')) world(p.id, 'backups') } }, '今すぐバックアップ')),
+    err,
+    W.backups.length ? W.backups.map(b => h('div', { class: 'item' }, h('div', { class: 'row spread' }, h('span', {}, fmtTime(b.time), h('span', { class: 'tag' }, reason[b.reason] || b.reason), ' ', h('span', { class: 'muted', style: 'font-size:13px' }, mb(b.size / 1048576))),
+      h('span', { class: 'row' }, h('button', { class: 'small', disabled: live, onclick: async () => { if (!confirm(fmtTime(b.time) + ' のワールドに戻しますか?(今のワールドは先にバックアップします)')) return; const r = await POST('/restore', { id: p.id, backup: b.id }); say(r.error || '戻しました'); world(p.id, 'backups') } }, '戻す'),
+        h('button', { class: 'small danger', onclick: async () => { if (!confirm('このバックアップを消しますか?')) return; await POST('/backup-remove', { id: p.id, backup: b.id }); world(p.id, 'backups') } }, '消す'))))) : h('p', { class: 'muted' }, 'まだありません'),
+    h('p', { class: 'note' }, (live ? '「戻す」はサーバーを止めてから使えます。' : '') + '動いている間のバックアップは、保存を止めて書き出してから写します。アプリをアンインストールすると、ワールドもバックアップも消えます。'))
+}
+
+function reportsTab(p) {
+  return h('section', {}, h('h2', {}, 'クラッシュレポートとログ'),
+    h('div', { class: 'item click', onclick: () => openReport(p.id, 'latest.log') }, h('b', {}, 'logs/latest.log'), h('div', { class: 'muted', style: 'font-size:13px' }, 'いちばん新しいログ')),
+    W.reports.length ? W.reports.map(r => h('div', { class: 'item click', onclick: () => openReport(p.id, r.name) }, h('b', {}, r.name), h('div', { class: 'muted', style: 'font-size:13px' }, fmtTime(r.time)))) : h('p', { class: 'muted' }, 'クラッシュレポートはありません'))
+}
+
+// ---- 道順 ----
+function go() {
+  const m = /^#\/w\/([a-z0-9]+)(?:\/(\w+))?/.exec(location.hash)
+  if (location.hash === '#/new') route = newWorld
+  else if (m) route = () => world(m[1], m[2])
+  else route = home
+  route()
+}
+// (2秒ごとに様子を見て、変わったところだけ描き直す)
+let lastKey = '', ticking = false
+async function tick() {
+  if (ticking) return
+  ticking = true
+  try { await tickOnce() } finally { ticking = false }
+}
+async function tickOnce() {
+  if (!(await refresh())) return
+  renderDown()
+  const sv = S.server
+  const key = JSON.stringify([sv.state, sv.profileId, sv.players.map(p => p.name), sv.backingUp, S.install && [S.install.stage, S.install.javaText, S.install.loaderText, Math.round((S.install.loaderFraction || 0) * 50), S.install.error, S.install.done], S.installing, S.profiles.map(p => [p.id, p.installed, p.eula, p.name]), S.settings, sv.lastDown && sv.lastDown.time, Math.round((sv.tps || 0) * 2), Math.round((sv.memoryMb || 0) / 64)])
+  const a = document.activeElement
+  const editing = a && (a.tagName === 'SELECT' || a.tagName === 'INPUT' && !['checkbox', 'range', 'button', 'file'].includes(a.type)) || $('#dlg').open
+  // (入力中・ダイアログを開いている間は描き直さない。変わったことは、終わってから描き直す)
+  if (key !== lastKey && !editing && !location.hash.startsWith('#/new')) {
+    lastKey = key
+    const m = /^#\/w\/([a-z0-9]+)\/(props|console)/.exec(location.hash)
+    // (設定とコンソールは、上の操作の所だけ描き直す。書きかけの設定や入力が消えないように)
+    if (m) await world(m[1], m[2], true)
+    else { const top = logBox && logBox.scrollTop; await route(); if (logBox && top != null) logBox.scrollTop = top }
+  }
+  const fl = document.getElementById('flash'); if (fl && fl.textContent !== flashText()) fl.textContent = flashText()
+  pollLog()
+}
+window.addEventListener('hashchange', () => { lastKey = ''; if (S) go() })
+// (最初に読めなかったときは、読めるまでやり直す)
+;(async function boot() {
+  while (!(await refresh())) { show(h('section', {}, '管理画面につながりません。やり直しています…')); await new Promise(r => setTimeout(r, 3000)) }
+  renderDown(); go(); setInterval(tick, 2000)
+})()
+</script>
+</body>
+</html>

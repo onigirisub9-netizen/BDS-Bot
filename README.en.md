@@ -40,6 +40,15 @@ Everything is written in JavaScript (Node.js) and runs on Android, iPhone, iPad,
 - World backups (on demand and once a day) with restore, plain-language crash reasons and automatic restart
 - On Android, a notification when the phone gets hot or the battery runs low while bots or the server are running
 
+### ☕ Java Edition server (the real one, "☕ Java server" in the web panel)
+- Install and run real Vanilla, Paper, Fabric, Quilt, Forge and NeoForge servers from an Android phone or a PC (Minecraft 1.18 and later releases)
+- Add mods (plugins for Paper) as .jar files, turn them on/off, remove them; warns about missing dependencies and mods for another loader or game version
+- Several worlds, a console with common commands, online players, server.properties settings, daily backups with restore
+- Plain-language crash reasons (mod conflicts, port in use, memory) and automatic restart after 10 seconds (up to 3 times in 10 minutes; not when mods break the startup)
+- On Android it runs Termux's OpenJDK through `/system/bin/linker64`, the same way as PocketCube Server. Java and the server are downloaded from the official sources the first time you prepare a world (a few hundred MB). On a PC it uses the installed Java
+- You read and accept the Minecraft EULA yourself in the panel; the app never accepts it for you
+- Players need a legitimate copy of Minecraft: Java Edition and the same mods
+
 ### Also included
 - Own implementations of Nukkit, Nukkit-MOT (Java) and PMMP (PHP)
 - An add-on version of the bot (`addon/`)

@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test/syntax.js && node test/version.js && node test/commands.js && node test/shapes.js && node test/getter.js && node test/old-versions.js && node test/addon.js && node test/forms.js && node test/ddui.js && node test/mcserver.js && node test/mcserver-care.js && node test/team.js && node test/survival.js && node test/packets.js && node test/raknet.js && node test/chat-lang.js && node test/stairs.js && node test/physics.js && node test/scan.js && node test/i18n.js && node test/app.js && node test/wsserver.js && node test/wsclient.js && node test/friend.js && node test/bridge.js && node test/snappy.js && node test/tree.js && node test/parkour.js && node test/skin.js && node test/break.js && node test/combat.js && node test/cpvp.js && node test/place.js && node test/mesher.js && node test/aim.js && node test/login-device.js && node test/gamertag.js && node test/music.js && node test/web-security.js",
+    "test": "node test/syntax.js && node test/version.js && node test/commands.js && node test/shapes.js && node test/getter.js && node test/old-versions.js && node test/addon.js && node test/forms.js && node test/ddui.js && node test/mcserver.js && node test/mcserver-care.js && node test/javaserver.js && node test/team.js && node test/survival.js && node test/packets.js && node test/raknet.js && node test/chat-lang.js && node test/stairs.js && node test/physics.js && node test/scan.js && node test/i18n.js && node test/app.js && node test/wsserver.js && node test/wsclient.js && node test/friend.js && node test/bridge.js && node test/snappy.js && node test/tree.js && node test/parkour.js && node test/skin.js && node test/break.js && node test/combat.js && node test/cpvp.js && node test/place.js && node test/mesher.js && node test/aim.js && node test/login-device.js && node test/gamertag.js && node test/music.js && node test/web-security.js",
     "test:live": "node test/live.js",
     "test:pit": "node test/pit.js",
     "test:drowned": "node test/drowned.js",
@@ -15,7 +15,8 @@
     "test:java263": "node test/mcserver-java263.js",
     "test:shape": "node test/mcserver-shape.js",
     "test:get": "node test/mcserver-get.js",
-    "test:movement": "node test/mcserver-movement.js"
+    "test:movement": "node test/mcserver-movement.js",
+    "test:javaserver": "node test/javaserver-live.js"
   },
   "keywords": [],
   "author": "sifkgkgk",
@@ -26,7 +27,8 @@
     "minecraft-protocol": "^1.68.0",
     "prismarine-chunk": "^1.41.0",
     "prismarine-registry": "^1.12.0",
-    "ws": "^8.22.0"
+    "ws": "^8.22.0",
+    "xz-decompress": "^0.2.3"
   },
   "devDependencies": {
     "javascript-obfuscator": "^4.2.2"

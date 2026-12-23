@@ -21,11 +21,26 @@ BDS Bot 自身のコードは MIT です(LICENSE)。次の物は、それぞれ�
 | OpenJDK(jlink で小さくした物) | Windows・Linux | GPL-2.0 with Classpath Exception(`runtime/java/legal/`) | [Eclipse Temurin](https://adoptium.net/) |
 | Microsoft Visual C++ の実行部品(vcruntime140 など) | Windows | Microsoft の再頒布の条件 | OpenJDK に入っている物 |
 
+## ☕ Java 版サーバーが使うときにダウンロードする物
+
+配布物には入っていません。使う人が「準備する」を押したときに、それぞれの公式の配布元から取ります(アカウントは要りません)。それぞれのライセンス・利用規約に従います。
+
+| 物 | 取る所 | ライセンス |
+|---|---|---|
+| Java(OpenJDK 17・21・25 と要るライブラリ。Android だけ) | Termux のパッケージ置き場(packages-cf.termux.dev) | OpenJDK: GPL-2.0 with Classpath Exception、ほかはそれぞれ |
+| バージョンの一覧・バニラのサーバー本体 | Mojang(piston-meta.mojang.com など) | [Minecraft の EULA](https://aka.ms/MinecraftEULA)(使う人が画面で自分で同意する) |
+| Forge・NeoForge・Fabric・Quilt・Paper | maven.minecraftforge.net・maven.neoforged.net・meta.fabricmc.net・quiltmc.org・fill.papermc.io | それぞれのライセンス |
+
+| 部品 | ライセンス |
+|---|---|
+| xz-decompress(.deb の中の xz を読む。WebAssembly) | MIT(配布物の `THIRD_PARTY_LICENSES.txt`) |
+
 APK の PHP は、Termux のパッケージをそのまま使っています(変えていません)。GPL・LGPL の部品のソースは、上の Termux packages と、それぞれの元のプロジェクトから手に入ります。
 
 ## 考え方を参考にした物
 
 - [AltoClef](https://github.com/gaucho-matrero/altoclef)(MIT): 材料をたどって物を手に入れる(`src/core/getter.js`)。「大きな目的を小さな仕事に分ける」という考え方を参考にしました。コードは入っていません。
-- [PocketCube Server](https://github.com/shiroaiasobiba-byte/PocketCubeServer)(MIT・しろのAIあそびば): 自作サーバーのバックアップ・落ちた理由の説明・自動の起動し直し・熱と電池の通知(`src/web/mcserver-care.js`・`BotService.java`)。どんな機能があると助かるかを参考にしました。コードは入っていません。
+- [PocketCube Server](https://github.com/shiroaiasobiba-byte/PocketCubeServer)(MIT・Copyright (c) 2026 しろのAIあそびば): 自作サーバーのバックアップ・落ちた理由の説明・自動の起動し直し・熱と電池の通知(`src/web/mcserver-care.js`・`BotService.java`)は、どんな機能があると助かるかを参考にしました。
+  - ☕ Java 版サーバー(`src/web/javaserver/`・`src/web/javaserver-api.js`・`src/web/public/java.html`)は、PocketCube Server の Kotlin のコード(Termux の Java を linker64 で動かす・.deb の展開・版の一覧・インストール・起動と停止・落ちた理由・MOD の相性)の動きを JavaScript に書き直した物です。MIT の表示は `src/web/javaserver/LICENSE-PocketCubeServer.txt` にあります。
 
 Minecraft は Mojang Synergies AB の商標です。

@@ -91,7 +91,7 @@ echo "[4] APK にまとめる"
 # 版: 日付から決める(コミットの数だと、公開版と手元の版で数がちがい、上から入れられなくなる)
 CODE=${VERSION_CODE:-$(date +%y%m%d%H)}
 NAME=${VERSION_NAME:-$(date +%Y.%m.%d)}
-aapt package -f -M "$A/AndroidManifest.xml" -S "$A/res" -I "$JAR" --version-code "$CODE" --version-name "$NAME" \
+aapt package -f -M "$A/AndroidManifest.xml" -S "$A/res" -I "$JAR" --version-code "$CODE" --version-name "$NAME" --replace-version \
   -F "$B/base.apk"
 (cd "$B/dex" && zip -q -u "$B/base.apk" classes.dex)
 # assets は aapt を通さずに入れる(aapt は .gz の名前を変えたり、. や _ で始まるファイルを外したりする)
