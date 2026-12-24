@@ -9,7 +9,8 @@ const T = process.env.TERMUX_PREFIX || '/data/data/com.termux/files/usr'
 const SYSTEM = new Set(['libc.so', 'libm.so', 'libdl.so', 'liblog.so', 'libandroid.so', 'libz.so', 'libEGL.so', 'libGLESv2.so'])
 // node と同じ物は、APK の中の node 用の名前を使う(android/build.sh の NAMES と合わせる)
 const ICU = process.env.NODE_ICU || ''
-const NODE_LIBS = { 'libc++_shared.so': 'libc++_shared.so', 'libz.so.1': 'libnode_z.so', 'libcrypto.so.3': 'libnode_crypto.so', 'libssl.so.3': 'libnode_ssl.so',
+const SSL = process.env.NODE_SSL || '3'
+const NODE_LIBS = { 'libc++_shared.so': 'libc++_shared.so', 'libz.so.1': 'libnode_z.so', ['libcrypto.so.' + SSL]: 'libnode_crypto.so', ['libssl.so.' + SSL]: 'libnode_ssl.so',
   'libsqlite3.so': 'libnode_sqlite3.so', 'libffi.so': 'libnode_ffi.so',
   ['libicuuc.so.' + ICU]: 'libnode_icuuc.so', ['libicui18n.so.' + ICU]: 'libnode_icui18n.so', ['libicudata.so.' + ICU]: 'libnode_icudata.so' }
 const SHARED = new Set(Object.keys(NODE_LIBS))

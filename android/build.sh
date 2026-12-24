@@ -43,12 +43,15 @@ echo "[2] node とライブラリ(名前を Android が入れられる lib*.so �
 L=$B/apk/lib/arm64-v8a
 declare -A NAMES=(
   [libz.so.1]=libnode_z.so [libcares.so]=libnode_cares.so [libsqlite3.so]=libnode_sqlite3.so
-  [libffi.so]=libnode_ffi.so [libcrypto.so.3]=libnode_crypto.so [libssl.so.3]=libnode_ssl.so
+  [libffi.so]=libnode_ffi.so
   [libc++_shared.so]=libc++_shared.so
 )
 # ICU は Termux の更新で版(.78 → .79 …)が変わるので、node が実際に読む版を調べて合わせる
 ICU=$(readelf -d "$T/bin/node" | sed -n 's/.*\[libicuuc\.so\.\([0-9]*\)\].*/\1/p')
 NAMES[libicui18n.so.$ICU]=libnode_icui18n.so; NAMES[libicuuc.so.$ICU]=libnode_icuuc.so; NAMES[libicudata.so.$ICU]=libnode_icudata.so
+# OpenSSL も Termux の更新で版(.3 → .4)が変わるので、同じように node が読む版に合わせる
+SSL=$(readelf -d "$T/bin/node" | sed -n 's/.*\[libcrypto\.so\.\([0-9]*\)\].*/\1/p')
+NAMES[libcrypto.so.$SSL]=libnode_crypto.so; NAMES[libssl.so.$SSL]=libnode_ssl.so
 cp "$T/bin/node" "$L/libnode.so"
 for lib in "${!NAMES[@]}"; do
   cp "$(readlink -f "$T/lib/$lib")" "$L/${NAMES[$lib]}"
@@ -70,7 +73,7 @@ cp native/prebuilds/android-arm64/node-raknet.node "$L/libnoderaknet.so"
 echo "[2a] 自作 PMMP 用の PHP(Termux の php を lib*.so にして入れる。node と同じライブラリは共通で使う)"
 if [ -z "${NO_PHP:-}" ]; then
   bash "$A/fetch-php.sh" "$B/php-root"
-  NODE_ICU=$ICU node "$A/php-libs.js" "$B/php-root" "$L" >/dev/null
+  NODE_ICU=$ICU NODE_SSL=$SSL node "$A/php-libs.js" "$B/php-root" "$L" >/dev/null
   for f in "$L"/libphp*.so; do "$T/bin/llvm-strip" --strip-unneeded "$f"; done
   rm -rf "$B/php-root"
   echo "  $(du -ch "$L"/libphp*.so | tail -1 | cut -f1)"
