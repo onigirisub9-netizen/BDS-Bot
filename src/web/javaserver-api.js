@@ -11,6 +11,7 @@ const { JavaRunner, ANDROID } = require('./javaserver/java')
 const { Profiles, Settings, Backup } = require('./javaserver/profiles')
 const { Installer } = require('./javaserver/installer')
 const { Manager, PORT } = require('./javaserver/manager')
+const { Playit } = require('./javaserver/playit')
 
 const BASE = process.env.JAVASERVER_DIR || path.join(require('../paths').DATA_ROOT, 'javaserver')
 const USE_WORKERS = process.env.BOT_WORKERS === '1'
@@ -27,7 +28,9 @@ function get() {
   const runner = new JavaRunner(BASE, log)
   manager.runner = runner
   const installer = new Installer({ base: BASE, runner, profiles, log })
-  ctx = { profiles, settings, manager, runner, installer }
+  // (🌐 playit.gg で家の外から入れるようにする。サーバーと一緒に動かしたときは、サーバーが止まったら止める)
+  const playit = new Playit({ base: BASE, log, android: ANDROID, isServerLive: () => !!(manager.proc || manager.looping || manager.restartDecide), runningWorld: () => manager.proc ? manager.profileId : null })
+  ctx = { profiles, settings, manager, runner, installer, playit }
   return ctx
 }
 
@@ -50,7 +53,8 @@ function status() {
     supported: !USE_WORKERS, android: ANDROID, base: BASE, port: PORT, address: lanAddress(),
     types: Object.values(catalog.TYPES), profiles: profiles.all().map(view), settings: settings.get(),
     javas: [17, 21, 25].filter(m => runner.exactMajor(m)),
-    server: manager.status(), install: installer.progress, installing: installer.busy
+    server: manager.status(), install: installer.progress, installing: installer.busy,
+    playit: get().playit.status()
   }
 }
 
@@ -112,6 +116,7 @@ async function handle(req, res, url, send, readBody) {
 
   if (req.method === 'GET') {
     if (P === '/') return send(res, 200, status())
+    if (P === '/playit') return send(res, 200, c.playit.status())
     if (P === '/log') { const from = Number(url.searchParams.get('from') || 0); return send(res, 200, { seq: manager.seq, lines: manager.linesSince(from) }) }
     if (P === '/versions') {
       const type = url.searchParams.get('type'), mc = url.searchParams.get('mc')
@@ -171,6 +176,37 @@ async function handle(req, res, url, send, readBody) {
     try { const p = profiles.create(body); return send(res, 200, { ok: true, profile: view(p) }) } catch (e) { return send(res, 400, { error: e.message }) }
   }
   if (P === '/settings') return send(res, 200, { ok: true, settings: settings.set(body) })
+  if (P === '/playit') {
+    const pl = c.playit
+    const a = body.action
+    try {
+      if (a === 'install') {
+        if (pl.proc || pl.stopping) return send(res, 400, { error: '公開を止めてから準備し直してください' })
+        if (pl.claim) return send(res, 400, { error: '連携が終わってから準備し直してください' })
+        pl.install().catch(() => {})
+        return send(res, 200, { ok: true })
+      }
+      if (a === 'claim') return send(res, 200, { ok: true, ...pl.startClaim() })
+      if (a === 'cancel') { await pl.cancelClaim(); return send(res, 200, { ok: true }) }
+      if (a === 'start') {
+        // (画面が見ていた「動いているワールド」と同じか確かめる。古い画面から、別のワールドを外に出さない)
+        const now = manager.proc ? manager.profileId : null
+        if ((body.world || null) !== now) return send(res, 409, { error: '動いているワールドが変わりました。画面を確かめてから、もう一度押してください' })
+        const error = await pl.start()
+        return send(res, error ? 400 : 200, error ? { error } : { ok: true })
+      }
+      if (a === 'stop') { await pl.stop(); return send(res, 200, { ok: true }) }
+      if (a === 'auto') { if (!profiles.get(body.id)) return send(res, 404, { error: 'その構成はありません' }); pl.setAuto(body.id, body.on === true); return send(res, 200, { ok: true }) }
+      if (a === 'forget') {
+        if (body.confirm !== true) return send(res, 400, { error: '確かめのため confirm が要ります' })
+        // (画面を開いたときと同じ連携か確かめる。古い画面から、新しく連携し直した鍵を消さない)
+        if (body.link !== pl.linkId()) return send(res, 409, { error: '連携が変わっています。画面を確かめてから、もう一度押してください' })
+        await pl.forget()
+        return send(res, 200, { ok: true })
+      }
+    } catch (e) { return send(res, 400, { error: e.message }) }
+    return send(res, 400, { error: 'action がおかしいです' })
+  }
   // (どのワールドに向けた操作か id で確かめる。古い画面から、別のワールドのサーバーを止めたり、コマンドを送ったりしない)
   const forRunning = () => { if (body.id !== manager.profileId) { send(res, 409, { error: 'そのワールドは動いていません(ほかのワールドが動いています)' }); return false } return true }
   if (P === '/restart-now') { if (!forRunning()) return; manager.restartNow(); return send(res, 200, { ok: true }) }
@@ -197,6 +233,8 @@ async function handle(req, res, url, send, readBody) {
   if (P === '/start') {
     if (installer.busy === p.id) return send(res, 400, { error: '準備が終わるまで待ってください' })
     const error = manager.start(p)
+    // (「サーバーと一緒に公開する」がオンなら、playit も動かす)
+    if (!error && c.playit.isAuto(p.id) && c.playit.secret() && c.playit.binary()) c.playit.start({ auto: true }).then(e2 => { if (e2) manager.log('[playit] ' + e2) }, e2 => manager.log('[playit] ' + e2.message))
     return send(res, error ? 400 : 200, error ? { error } : { ok: true })
   }
   if (P === '/rename') return send(res, 200, { ok: true, profile: view(profiles.rename(p.id, body.name)) })
@@ -233,6 +271,10 @@ async function handle(req, res, url, send, readBody) {
 
 // 管理画面ごと止めるとき: 保存して止まるのを待つ(最大 ms。止まらなければ切る)
 function shutdown(ms = 30000) {
+  const pw = ctx ? ctx.playit.stop().catch(() => {}) : Promise.resolve()
+  return Promise.all([pw, stopServer(ms)])
+}
+function stopServer(ms) {
   if (ctx) ctx.manager.stop() // (自動の再起動を待っているところなら、それもやめる)
   if (!ctx || !ctx.manager.proc) return Promise.resolve()
   const proc = ctx.manager.proc

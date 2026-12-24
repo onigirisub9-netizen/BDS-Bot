@@ -48,6 +48,7 @@ Minecraft 統合版(Bedrock Edition)の **bot** と、**自作サーバー** の
 - Android では Termux の Java を、PocketCube Server と同じやり方(`/system/bin/linker64` で起動)で動かします。Java とサーバー本体は、初めて準備するときに公式の配布元からダウンロードします(数百MB)。PC では入っている Java を使います
 - Minecraft の EULA は、使う人が画面で読んで自分でチェックします(アプリが代わりに同意することはありません)
 - 遊ぶ側(PC)には、正規に買った Minecraft: Java Edition と、同じ MOD が要ります
+- 🌐 家の外から(playit.gg): ルーターの設定なしで、家の外の友達も入れます。「準備する」で playit のエージェントを入れ、「アカウントと連携する」で開く playit.gg のページで、ご自身でログインして承認します。playit.gg のページで「Minecraft Java」のトンネル(ローカルのポート 25565)を作ると、アドレスが画面に出ます。「サーバーの起動と一緒に公開する」もできます(PocketCube Server と同じやり方)
 
 ### そのほか
 - 自作 Nukkit・Nukkit-MOT(Java)・PMMP(PHP)

@@ -48,6 +48,7 @@ Everything is written in JavaScript (Node.js) and runs on Android, iPhone, iPad,
 - On Android it runs Termux's OpenJDK through `/system/bin/linker64`, the same way as PocketCube Server. Java and the server are downloaded from the official sources the first time you prepare a world (a few hundred MB). On a PC it uses the installed Java
 - You read and accept the Minecraft EULA yourself in the panel; the app never accepts it for you
 - Players need a legitimate copy of Minecraft: Java Edition and the same mods
+- 🌐 Play from outside your home (playit.gg): no router setup needed. "Prepare" installs the playit agent; "Link account" opens playit.gg, where you log in and approve it yourself. Create a "Minecraft Java" tunnel (local port 25565) on playit.gg and the public address appears in the panel. It can also start together with the server (same approach as PocketCube Server)
 
 ### Also included
 - Own implementations of Nukkit, Nukkit-MOT (Java) and PMMP (PHP)

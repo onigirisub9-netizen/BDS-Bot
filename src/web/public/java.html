@@ -138,6 +138,7 @@ function serverCard() {
     kids.push(h('div', { class: 'note' }, '同じ Wi-Fi の人はここに入れます(Java 版):'), h('div', { class: 'addr' }, S.address || '(アドレスが分かりません)'))
     kids.push(h('div', { class: 'note' }, [sv.tps != null ? 'TPS ' + sv.tps.toFixed(1) : null, sv.memoryMb ? 'メモリ ' + mb(sv.memoryMb) : null, sv.players.length + '人が参加中', sv.lagWarnings ? '重い警告 ' + sv.lagWarnings + '回' : null].filter(Boolean).join(' ・ ')))
   }
+  if (sv.state === 'running' && S.playit && S.playit.running && S.playit.world === sv.profileId && S.playit.address) kids.push(h('div', { class: 'note' }, '家の外の人はここに入れます(playit.gg):'), h('div', { class: 'addr' }, S.playit.address))
   if (S.install && !S.install.done) kids.push(h('div', { class: 'note' }, '準備中: ' + (S.install.javaText || '') + ' ' + (S.install.loaderText || '')))
   return h('section', {}, ...kids)
 }
@@ -154,7 +155,7 @@ function home() {
   mem.onchange = () => POST('/settings', { memoryMb: Number(mem.value) }).then(tick)
   const chk = (k, label) => h('label', { class: 'row', style: 'gap:6px;font-size:14px' }, h('input', { type: 'checkbox', checked: !!st[k], onchange: e => POST('/settings', { [k]: e.target.checked }).then(tick) }), label)
   const keep = h('input', { type: 'number', min: 1, max: 50, value: st.keepBackups, style: 'width:80px', onchange: e => POST('/settings', { keepBackups: Number(e.target.value) }).then(tick) })
-  show(serverCard(),
+  show(serverCard(), playitCard(),
     h('section', {}, h('div', { class: 'row spread' }, h('h2', {}, 'ワールド'), h('button', { class: 'primary', onclick: () => { location.hash = '#/new' } }, '+ 新しいワールド')),
       list.length ? list : h('p', { class: 'muted' }, 'まだありません。「新しいワールド」から作ってください。'),
       h('p', { class: 'note' }, S.android ? 'Java とサーバー本体は、初めて準備するときに公式の配布元からダウンロードします(数百MB)。Wi-Fi がおすすめです。遊ぶ側(PC)には、正規に買った Minecraft: Java Edition が要ります。' : 'この PC に入っている Java を使います。サーバー本体は、準備するときに公式の配布元からダウンロードします。')),
@@ -163,6 +164,57 @@ function home() {
         h('label', {}, 'バックアップ'), h('div', { class: 'row' }, keep, '個まで残す')),
       h('div', { class: 'row', style: 'margin-top:8px;gap:16px' }, chk('autoRestart', '落ちたら自動で再起動(10分に3回まで)'), chk('autoBackup', '毎日のバックアップ(朝4時台・動いているワールド)')),
       S.android ? h('p', { class: 'note' }, 'サーバーが勝手に止まるとき: アプリの「電池の最適化」を外す・最近使ったアプリの一覧でロックする。ログに signal 9 や終了コード 137 が出るときは、Android の「子プロセスの制限」が原因かもしれません(PC から adb shell "settings put global settings_enable_monitor_phantom_procs false" で切れます。Android 14 以降は開発者向けオプションの「子プロセスの制限を無効にする」)。') : null))
+}
+
+// ---- 🌐 家の外から(playit.gg) ----
+const PL = (action, extra) => POST('/playit', { action, ...(extra || {}) }).then(r => { if (r.error) say(r.error); return tick().then(() => r) })
+const CLAIM_RE = /^https:\/\/playit\.gg\/claim\/[0-9a-f]{10}$/
+const safePlayit = u => typeof u === 'string' && /^https:\/\/([a-z0-9-]+\.)*playit\.gg(\/|$)/.test(u) && !/[\s"'<>]/.test(u) ? u : null
+// (playit.gg のページは別のタブ・アプリではブラウザで開く。管理画面のタブはそのまま)
+function openOutside(url) { if (!safePlayit(url)) return; const a = h('a', { href: url, target: '_blank', rel: 'noopener' }); document.body.append(a); a.click(); a.remove() }
+function playitCard() {
+  const pl = S.playit
+  if (!pl) return null
+  const kids = [h('h2', {}, '🌐 家の外から入れる(playit.gg)'), h('div', { class: 'muted', style: 'font-size:13px' }, '状態: ' + pl.phaseLabel + (pl.version ? '(playit ' + pl.version + ')' : ''))]
+  if (pl.error) kids.push(errBox(pl.error))
+  const btn = (label, fn, cls) => h('button', { class: cls || '', onclick: fn }, label)
+  const link = (url, label) => safePlayit(url) ? h('a', { href: url, target: '_blank', rel: 'noopener' }, label) : null
+  if (pl.phase === 'not_installed') {
+    kids.push(h('p', {}, 'playit.gg を使うと、ルーターの設定なしで、家の外の友達も入れるようになります。まず playit のプログラム(数MB)をダウンロードします。'), btn('準備する(ダウンロード)', () => PL('install'), 'primary'))
+  } else if (pl.phase === 'installing') {
+    kids.push(h('p', {}, 'ダウンロードしています…'))
+  } else if (pl.phase === 'not_linked') {
+    kids.push(h('p', {}, '次に playit.gg のアカウントと連携します。ボタンを押すと playit.gg のページが開くので、ご自身でログイン(なければ無料で作成)して、承認してください。'),
+      btn('アカウントと連携する', async () => { const r = await PL('claim'); if (r.url && CLAIM_RE.test(r.url)) openOutside(r.url) }, 'primary'))
+  } else if (pl.phase === 'linking') {
+    kids.push(h('p', {}, 'playit.gg のページで承認されるのを待っています(10分まで)。ページが開かなかったときは、下のリンクから開いてください。'),
+      pl.claimUrl && CLAIM_RE.test(pl.claimUrl) ? h('div', { class: 'addr' }, link(pl.claimUrl, pl.claimUrl)) : null,
+      h('div', { class: 'row' }, btn('連携をやめる', () => PL('cancel'), 'danger')))
+  } else if (pl.phase === 'stopping') {
+    kids.push(h('p', {}, '止めています…'))
+  } else {
+    const world = pl.world && S.profiles.find(x => x.id === pl.world)
+    if (pl.running) {
+      kids.push(h('div', { class: 'note' }, world ? '公開しているワールド: ' + world.name : 'サーバーが動いていないので、今は誰も入れません'))
+      if (pl.address) kids.push(h('div', { class: 'note' }, '家の外の人はここに入れます(Java 版):'), h('div', { class: 'addr' }, pl.address))
+      else if (pl.addressError) kids.push(errBox(pl.addressError))
+      else if (!pl.tunnels.length) kids.push(h('p', {}, pl.pending.length ? '準備中のトンネルがあります。少し待つと出ます。' : 'アドレスを確かめています…'))
+      for (const t of pl.tunnels) if (t.address !== pl.address || t.disabled) kids.push(h('div', { class: 'muted', style: 'font-size:13px' }, t.address + ' [' + t.kind + (t.proto ? ' / ' + t.proto.toUpperCase() : '') + ']' + (t.disabled ? '(無効: ' + t.disabled + ')' : '')))
+      for (const n of pl.notices) kids.push(h('div', { class: n.priority === 'Critical' || n.priority === 'High' ? 'error' : 'note' }, n.message, link(n.link, ' 開く')))
+      if (pl.account === 'guest') kids.push(h('p', { class: 'note' }, 'playit.gg がゲストのアカウントです。アドレスを残すには、playit.gg のページでアカウントを登録してください。'))
+    } else if (pl.lastAddress) kids.push(h('div', { class: 'note' }, '前のアドレス(公開を始めると使えます): ' + pl.lastAddress))
+    if (!pl.address) kids.push(h('p', { class: 'note' }, 'アドレスが出ないときは、playit.gg のページで「Add Tunnel」→「Minecraft Java」を選び、ローカルのポートを 25565 にしてトンネルを作ってください。'))
+    const ready = S.profiles.filter(p => p.installed)
+    if (ready.length) kids.push(h('div', { class: 'note', style: 'margin-top:6px' }, '起動と一緒に公開するワールド(サーバーが止まると公開もやめます):'),
+      ready.map(p => h('label', { class: 'row', style: 'gap:6px;font-size:14px' }, h('input', { type: 'checkbox', checked: (pl.autoWorlds || []).includes(p.id), onchange: e => PL('auto', { id: p.id, on: e.target.checked }) }), p.name)))
+    const liveWorld = S.server.state !== 'idle' ? S.server.profileId : null
+    kids.push(h('div', { class: 'row', style: 'margin-top:6px' },
+      pl.running ? btn('公開を止める', () => PL('stop'), 'danger') : btn('今すぐ公開を始める', () => PL('start', { world: liveWorld }), 'primary'),
+      link('https://playit.gg/account', 'playit.gg のページ'),
+      btn('連携を解除', () => dialog(h('h2', {}, '連携を解除しますか?'), h('p', {}, 'この端末に保存した playit の鍵を消します。playit.gg のページに残ったエージェントは、そちらで削除できます。'), h('button', { class: 'danger', onclick: () => { $('#dlg').close(); PL('forget', { confirm: true, link: pl.link }) } }, '解除する')), 'small')))
+    kids.push(h('p', { class: 'note' }, '外に公開するときは、知らない人が入らないように、コンソールで whitelist on と whitelist add 名前 をおすすめします。'))
+  }
+  return h('section', {}, ...kids)
 }
 
 // ---- 新しいワールド(1/3 遊び方・2/3 版・3/3 準備) ----
@@ -422,7 +474,7 @@ async function tickOnce() {
   if (!(await refresh())) return
   renderDown()
   const sv = S.server
-  const key = JSON.stringify([sv.state, sv.profileId, sv.players.map(p => p.name), sv.backingUp, S.install && [S.install.stage, S.install.javaText, S.install.loaderText, Math.round((S.install.loaderFraction || 0) * 50), S.install.error, S.install.done], S.installing, S.profiles.map(p => [p.id, p.installed, p.eula, p.name]), S.settings, sv.lastDown && sv.lastDown.time, Math.round((sv.tps || 0) * 2), Math.round((sv.memoryMb || 0) / 64)])
+  const key = JSON.stringify([sv.state, sv.profileId, sv.players.map(p => p.name), sv.backingUp, S.install && [S.install.stage, S.install.javaText, S.install.loaderText, Math.round((S.install.loaderFraction || 0) * 50), S.install.error, S.install.done], S.installing, S.profiles.map(p => [p.id, p.installed, p.eula, p.name]), S.settings, S.playit, sv.lastDown && sv.lastDown.time, Math.round((sv.tps || 0) * 2), Math.round((sv.memoryMb || 0) / 64)])
   const a = document.activeElement
   const editing = a && (a.tagName === 'SELECT' || a.tagName === 'INPUT' && !['checkbox', 'range', 'button', 'file'].includes(a.type)) || $('#dlg').open
   // (入力中・ダイアログを開いている間は描き直さない。変わったことは、終わってから描き直す)
