@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ファイル保護(玄盾)</title>
+<link rel="apple-touch-icon" href="/icon.png">
+<style>
+  :root { --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #667085; --line: #e3e6eb; --accent: #2f6fde; --accent-text: #fff; --ok: #1a8f4c; --warn: #b26a00; --bad: #c4362c; --code: #eef2fb; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14171c; --card: #1d2128; --text: #e7eaf0; --muted: #98a1b2; --line: #2c323c; --accent: #5b8ff0; --accent-text: #0d1117; --ok: #4cc584; --warn: #e3a33b; --bad: #f0706a; --code: #222b3b; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 4px 0 16px; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .spread { justify-content: space-between; }
+  .muted { color: var(--muted); }
+  label { display: block; margin: 12px 0 6px; font-weight: 600; font-size: 14px; }
+  input, select, button { font: inherit; border-radius: 8px; border: 1px solid var(--line); padding: 10px 12px; background: var(--card); color: var(--text); min-height: 42px; width: 100%; }
+  input[type=file] { padding: 8px; font-size: 13px; }
+  button { cursor: pointer; width: auto; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 650; flex: 1; }
+  button.secondary { background: var(--card); }
+  button:disabled { opacity: .5; cursor: default; }
+  .btns { display: flex; gap: 10px; margin-top: 14px; }
+  .note { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; line-height: 1.7; }
+  .warn { background: color-mix(in srgb, var(--warn) 12%, transparent); border-left: 3px solid var(--warn); border-radius: 7px; padding: 10px 12px; font-size: 12.5px; line-height: 1.7; margin-bottom: 12px; }
+  pre { margin: 10px 0 0; background: var(--code); border-radius: 8px; padding: 10px 12px; font: 12px/1.6 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; max-height: 220px; overflow: auto; min-height: 42px; }
+  progress { width: 100%; height: 14px; accent-color: var(--accent); }
+  .status { min-height: 22px; color: var(--accent); font-size: 14px; }
+  .status.error { color: var(--bad); }
+  a.back { color: var(--accent); text-decoration: none; }
+  .badge { display: inline-block; background: var(--code); color: var(--accent); font-size: 11px; padding: 4px 9px; border-radius: 999px; margin: 0 6px 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row spread"><h1>🛡️ ファイル保護</h1><a class="back" href="/">← もどる</a></div>
+
+  <div class="warn">
+    すべてこの端末の中だけで処理します。ネットには出しません。合言葉や鍵はサーバーにも残りません。<br>
+    暗号化した APK・SO・DEX などのプログラムは、そのままでは動きません(先に復号が必要)。APK を動くまま難読化したいときは、元のプロジェクトで R8 を有効にして作り直してください。
+  </div>
+
+  <section>
+    <h2>1. ファイルを選ぶ</h2>
+    <input id="file" type="file">
+    <pre id="info">まだ選んでいません</pre>
+  </section>
+
+  <section>
+    <h2>2. どう守るか決める</h2>
+    <label for="mode">やり方</label>
+    <select id="mode">
+      <option value="auto">おまかせ(拡張子で自動)</option>
+      <option value="encrypt">暗号化 · AGX4</option>
+      <option value="decrypt">復号してもどす · AGX3 / AGX4</option>
+      <option value="js">JavaScript を難読化して包む</option>
+      <option value="py">Python を難読化して包む</option>
+      <option value="json">JSON を詰める(空白・改行を取る)</option>
+      <option value="zipselect">ソース ZIP の中の指定ファイルだけ守る</option>
+      <option value="project">Android プロジェクト ZIP に R8 設定を足す</option>
+      <option value="hanarchive">漢字のファイル名にして暗号アーカイブ</option>
+      <option value="hanrestore">漢字アーカイブをもどす</option>
+      <option value="hanjs">JavaScript · 漢字の名前で包む</option>
+      <option value="hanpy">Python · 漢字の名前で包む</option>
+    </select>
+
+    <label for="level">包む強さ(コードを包むとき)</label>
+    <select id="level"><option value="balanced">やさしい</option><option value="strong" selected>強め</option><option value="extreme">とても強い</option></select>
+
+    <label for="pw">合言葉(12 文字以上。暗号化・復号のとき)</label>
+    <input id="pw" type="password" autocomplete="off" placeholder="暗号化・復号のときだけ使います">
+
+    <label for="target">ZIP の中の対象パス / Android のモジュール名</label>
+    <input id="target" placeholder="例: src/main.js、src/*.js、app" maxlength="240" autocomplete="off">
+    <p class="note">ZIP の中は <code>*</code>(同じ階層)と <code>**</code>(下の階層も)で選べます。空や全部まとめては選べません。R8 のモジュール名は空なら app。<br>
+    暗号化は AES-256-GCM と PBKDF2-SHA256(22 万回)。コードを包むのは元にもどせる形で、逆解析を完全に止めるものではありません。</p>
+
+    <div class="btns"><button id="go" class="primary">処理して保存</button><button id="cancel" class="secondary" disabled>やめる</button></div>
+  </section>
+
+  <section>
+    <h2>3. ようす</h2>
+    <progress id="progress" max="100" value="0"></progress>
+    <div class="note" id="pct">0%</div>
+    <p id="status" class="status">待っています</p>
+    <pre id="result">まだです</pre>
+  </section>
+
+  <section>
+    <h2>できること</h2>
+    <div><span class="badge">AES-256-GCM</span><span class="badge">JavaScript</span><span class="badge">Python</span><span class="badge">JSON</span><span class="badge">ZIP</span><span class="badge">Android R8</span><span class="badge">漢字アーカイブ</span></div>
+    <p class="note">AGX4 の暗号化は大きいファイルも分けて処理します。コードを包むのは元にもどせます。ZIP 指定は入力 32MiB・コード 1 ファイル 512KiB まで。漢字アーカイブは 1 ファイル 16MiB まで。元のファイルは残して、守ったあとの物を試してください。保存先はこの下に出ます。</p>
+  </section>
+</main>
+
+<script src="/aegis/core.js"></script>
+<script src="/aegis/stream.js"></script>
+<script src="/aegis/jszip.min.js"></script>
+<script src="/aegis/archive.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const H = { 'x-bot-ui': '1' };
+let active = null, saveInfo = null;
+const fmt = n => n.toLocaleString('ja-JP') + ' バイト';
+const stat = (t, error) => { const e = $('status'); e.textContent = t; e.className = 'status' + (error ? ' error' : ''); };
+const tick = (done, total) => { const p = total ? Math.min(100, Math.round(100 * done / total)) : 100; $('progress').value = p; $('pct').textContent = p + '%'; };
+
+// 保存は玄盾の SAF の代わりに、bds-bot の node に流す(端末の中で書き出すだけ)
+const BdsIO = {
+  token: null, last: null,
+  async open (name) {
+    const r = await fetch('/api/aegis/open', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || '保存を始められません');
+    this.token = j.token; this.last = null;
+  },
+  async write (chunk) {
+    if (!this.token) throw new Error('保存先が開いていません');
+    const body = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
+    const r = await fetch('/api/aegis/chunk?token=' + this.token, { method: 'POST', headers: { ...H, 'content-type': 'application/octet-stream' }, body });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || '保存に失敗しました'); }
+  },
+  async close () {
+    const r = await fetch('/api/aegis/close?token=' + this.token, { method: 'POST', headers: H });
+    const j = await r.json().catch(() => ({})); this.token = null;
+    if (!r.ok) throw new Error(j.error || '保存を終えられません');
+    this.last = j;
+  },
+  async abort () {
+    if (!this.token) return;
+    const t = this.token; this.token = null;
+    try { await fetch('/api/aegis/abort?token=' + t, { method: 'POST', headers: H }); } catch (_) {}
+  }
+};
+AegisStream.IO = BdsIO;
+
+const modeFor = file => {
+  const mode = $('mode').value; if (mode !== 'auto') return mode;
+  const n = file.name.toLowerCase();
+  if (n.endsWith('.agx')) return 'decrypt';
+  if (n.endsWith('.han.zip')) return 'hanrestore';
+  if (/\.(js|cjs)$/.test(n)) return 'js';
+  if (n.endsWith('.py')) return 'py';
+  if (n.endsWith('.json')) return 'json';
+  return 'encrypt';
+};
+const LABEL = { encrypt: '暗号化', decrypt: '復号', hanrestore: '漢字アーカイブをもどす', js: 'JavaScript 難読化', py: 'Python 難読化', json: 'JSON を詰める' };
+$('file').onchange = () => {
+  const f = $('file').files[0];
+  $('info').textContent = f ? '名前: ' + f.name + '\nサイズ: ' + fmt(f.size) + '\nおまかせ: ' + (LABEL[modeFor(f)] || '選んだやり方') : 'まだ選んでいません';
+  stat('待っています');
+};
+$('mode').onchange = () => { if ($('file').files[0]) $('file').onchange(); };
+$('cancel').onclick = () => { if (active) { active.aborted = true; stat('やめるよう頼みました。今のかたまりが終わったら止まります。'); } };
+
+$('go').onclick = async () => {
+  const file = $('file').files[0]; if (!file) { stat('先にファイルを選んでください。', true); return; }
+  const mode = modeFor(file), password = $('pw').value, signal = { aborted: false }; active = signal;
+  $('go').disabled = true; $('cancel').disabled = false; $('file').disabled = true; $('progress').value = 0; $('pct').textContent = '0%'; $('result').textContent = '処理中…';
+  let opened = false;
+  try {
+    if (['encrypt', 'decrypt', 'hanarchive', 'hanrestore'].includes(mode) && password.length < 12) throw new Error('合言葉は 12 文字以上にしてください。');
+    let kind = mode;
+    if (mode === 'decrypt') {
+      const sig = await AegisStream.readSlice(file, 0, 4), magic = String.fromCharCode.apply(null, sig);
+      if (magic === 'AGX4') kind = 'decrypt4'; else if (magic === 'AGX3') kind = 'decrypt3'; else throw new Error('AGX3 / AGX4 の形式ではありません。');
+    }
+    let name = '', payload = null;
+    if (['zipselect', 'project', 'hanarchive', 'hanrestore', 'hanjs', 'hanpy'].includes(kind)) {
+      stat('ソースの保護・アーカイブの処理をしています…');
+      const opt = {
+        zipselect: () => AegisArchive.protectSelected(file, $('target').value, $('level').value),
+        project: () => AegisArchive.patchAndroidProject(file, $('target').value),
+        hanarchive: () => AegisArchive.hanProtectArchive(file, password),
+        hanrestore: () => AegisArchive.hanRestoreArchive(file, password),
+        hanjs: () => AegisArchive.hanWrapCode(file, 'js', $('level').value),
+        hanpy: () => AegisArchive.hanWrapCode(file, 'py', $('level').value)
+      };
+      payload = await opt[kind](); name = payload.name;
+    } else if (kind === 'encrypt') { name = file.name + '.agx'; }
+    else if (kind === 'decrypt4') { name = (await AegisStream.inspectHeader(file)).name; }
+    else {
+      if (file.size > 8 * 1024 * 1024) throw new Error('このやり方は 8MiB までです。');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      payload = await Aegis.process(bytes, file.name, kind === 'decrypt3' ? 'decrypt' : kind, $('level').value, password); name = payload.name;
+    }
+    if (signal.aborted) throw new Error('やめました。');
+    stat('保存しています…');
+    await BdsIO.open(name); opened = true;
+    if (kind === 'encrypt') { stat('AGX4 で暗号化しています…'); await AegisStream.encryptFile(file, password, c => BdsIO.write(c), tick, signal); }
+    else if (kind === 'decrypt4') { stat('復号して中身を確かめています…'); await AegisStream.decryptFile(file, password, c => BdsIO.write(c), tick, signal); }
+    else { await BdsIO.write(payload.data); tick(1, 1); }
+    if (signal.aborted) throw new Error('やめました。');
+    await BdsIO.close(); opened = false;
+    const r = BdsIO.last || {};
+    let text = '保存しました\n場所: ' + (r.path || name) + '\nサイズ: ' + fmt(r.bytes || 0) + '\nSHA-256: ' + (r.sha256 || '');
+    if (payload && payload.changed) text += '\n\n変えた所:\n' + payload.changed.map(x => '・' + x).join('\n');
+    $('result').textContent = text; stat('できました。ファイルを保存しました。');
+  } catch (e) {
+    if (opened) await BdsIO.abort();
+    stat((e && e.message) || '処理に失敗しました。', true);
+    $('result').textContent = 'できませんでした。' + (opened ? ' 途中のファイルは消しました。' : '');
+  } finally { active = null; $('go').disabled = false; $('cancel').disabled = true; $('file').disabled = false; }
+};
+</script>
+</body>
+</html>

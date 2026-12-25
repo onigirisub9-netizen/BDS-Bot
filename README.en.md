@@ -30,6 +30,7 @@ Everything is written in JavaScript (Node.js) and runs on Android, iPhone, iPad,
 - In free mode (`!mode auto`) it picks its own next goals after iron gear: water bucket, bow and arrows, flint and steel
 - Water-bucket landing: when it falls from a height with a water bucket, it places the water, lands safely and picks it up again
 - Web panel to run many bots at once, in Japanese, English, Simplified Chinese and Korean
+- 🛡️ File protection (the "🛡️ File protection" page): on-device only — encrypt files (AES-256-GCM), reversibly obfuscate JavaScript / Python, compact JSON, protect chosen files inside a ZIP. Built from the author's own tool, AegisGuard (玄盾)
 
 ### Home-made server (`mcserver/`)
 - Written from scratch: no BDS and no Java server needed

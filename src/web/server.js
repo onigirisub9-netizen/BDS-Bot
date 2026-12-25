@@ -611,11 +611,22 @@ async function handle(req, res, lan) {
   if (url.pathname === '/api/mcserver' || url.pathname.startsWith('/api/mcserver/')) return require('./mcserver-api').handle(req, res, url, send, readBody)
   // ☕ Java 版サーバー(本物の Paper・Fabric・Forge など。src/web/javaserver-api.js)
   if (url.pathname === '/api/javaserver' || url.pathname.startsWith('/api/javaserver/')) return require('./javaserver-api').handle(req, res, url, send, readBody)
+  // 🛡️ ファイル保護(玄盾 / AegisGuard。端末の中だけで暗号化・難読化。src/web/aegis-api.js)
+  if (url.pathname === '/api/aegis' || url.pathname.startsWith('/api/aegis/')) return require('./aegis-api').handle(req, res, url, send, readBody)
   if (req.method === 'GET' && url.pathname === '/java') {
     return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'java.html'), 'utf8'), 'text/html; charset=utf-8')
   }
   if (req.method === 'GET' && url.pathname === '/server') {
     return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'server.html'), 'utf8'), 'text/html; charset=utf-8')
+  }
+  if (req.method === 'GET' && url.pathname === '/aegis') {
+    return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'aegis.html'), 'utf8'), 'text/html; charset=utf-8')
+  }
+  if (req.method === 'GET' && /^\/aegis\/[^/]+$/.test(url.pathname)) {
+    const allow = { 'core.js': 'text/javascript', 'stream.js': 'text/javascript', 'archive.js': 'text/javascript', 'jszip.min.js': 'text/javascript', 'JSZIP_LICENSE.txt': 'text/plain' }
+    const base = url.pathname.slice('/aegis/'.length)
+    if (!allow[base]) return send(res, 404, { error: 'not found' })
+    return send(res, 200, fs.readFileSync(path.join(__dirname, 'aegis', base), 'utf8'), allow[base] + '; charset=utf-8')
   }
   if (req.method === 'GET' && url.pathname === '/api/state') {
     const pids = runningPids()

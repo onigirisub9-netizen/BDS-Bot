@@ -9,6 +9,7 @@ BDS Bot 自身のコードは MIT です(LICENSE)。次の物は、それぞれ�
 | `mcserver/data/java-26.1/` | Java 版と統合版のブロック・アイテムの対応表 | [GeyserMC/mappings](https://github.com/GeyserMC/mappings) | MIT(`LICENSE-GeyserMC-mappings.txt`) |
 | `mcserver/data/1.26.60/protocol.json.gz`・`servers/nukkit/data-mot/` | 統合版の通信の形・アイテムの表 | [PrismarineJS/minecraft-data](https://github.com/PrismarineJS/minecraft-data) | MIT |
 | `mcserver/data/1.26.60/` のほかの表 | 統合版のサーバーが送る表(アイテム・レシピなど) | Minecraft の中のデータ | Minecraft のデータは Mojang の物です |
+| `src/web/aegis/jszip.min.js` | 🛡️ ファイル保護で ZIP を読み書きする部品 | [JSZip](https://stuk.github.io/jszip/) | MIT(`src/web/aegis/JSZIP_LICENSE.txt`) |
 
 ## 配布物(Releases)に入っている物
 

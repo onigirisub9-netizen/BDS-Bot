@@ -68,7 +68,7 @@ function list(d, out = []) {
     if (/^(node_modules|test|tools|android|windows|linux|ios|termux|addon|servers|docs)(\/|$)/.test(rel)) continue
     const st = fs.statSync(p)
     if (st.isDirectory()) list(p, out)
-    else if (/\.(js|html)$/.test(n) && (/^(src|mcserver)\//.test(rel) || /^(bot|web)\.js$/.test(rel))) out.push(p)
+    else if (/\.(js|html)$/.test(n) && !/\.min\.js$/.test(n) && (/^(src|mcserver)\//.test(rel) || /^(bot|web)\.js$/.test(rel))) out.push(p) // (jszip.min.js など、すでに縮めた第三者ライブラリは触らない)
   }
   return out
 }
