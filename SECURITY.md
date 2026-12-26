@@ -4,7 +4,7 @@
 Please do not open a public issue for security problems. Report them privately:
 
 - GitHub の「Report a vulnerability」(Security タブ)/ GitHub private vulnerability reporting (Security tab)
-- Discord: https://discord.gg/WBUmvwWrtU で作者 sifkgkgk に DM / DM the maintainer on Discord
+- Discord: https://discord.gg/jkxAbYFhUh で作者 bzmwy_233 に DM / DM the maintainer on Discord
 
 直すまでの目安は 2 週間です。/ We aim to fix confirmed issues within two weeks.
 

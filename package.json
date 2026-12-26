@@ -19,7 +19,7 @@
     "test:javaserver": "node test/javaserver-live.js"
   },
   "keywords": [],
-  "author": "sifkgkgk",
+  "author": "bzmwy_233",
   "license": "MIT",
   "dependencies": {
     "bedrock-protocol": "^3.61.0",

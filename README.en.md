@@ -3,7 +3,7 @@
 [![CI](https://github.com/onigirisub9-netizen/BDS-Bot/actions/workflows/ci.yml/badge.svg)](https://github.com/onigirisub9-netizen/BDS-Bot/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/onigirisub9-netizen/BDS-Bot)](https://github.com/onigirisub9-netizen/BDS-Bot/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/WBUmvwWrtU)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/jkxAbYFhUh)
 
 English | [日本語](README.md)
 
@@ -102,8 +102,9 @@ npm test                        # tests
 - Bugs and ideas: [Issues](https://github.com/onigirisub9-netizen/BDS-Bot/issues)
 - Code: pull requests welcome, see [CONTRIBUTING.md](CONTRIBUTING.md)
 - Security: [SECURITY.md](SECURITY.md)
-- Discord: https://discord.gg/WBUmvwWrtU
-- Maintainer: sifkgkgk
+- Discord: https://discord.gg/jkxAbYFhUh
+- YouTube: https://youtube.com/@bzmwy_233
+- Maintainer: bzmwy_233
 
 ## Disclaimer
 This is an unofficial tool, not affiliated with Minecraft, Mojang or Microsoft.

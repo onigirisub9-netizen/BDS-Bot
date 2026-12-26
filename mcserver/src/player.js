@@ -798,6 +798,26 @@ class Player {
     const clicked = world.getBlock(pos.x, pos.y, pos.z)
     const clickedName = this.r.blockName(clicked)
     if (!this.canReach(pos)) return
+    // リスポーンアンカー: グロウストーンで充填(0→4)・充填済みを使うと爆発(オーバーワールド)
+    if (clickedName === 'respawn_anchor') {
+      const held0 = Number.isInteger(d.hotbar_slot) ? this.inventory.inv[d.hotbar_slot] : null
+      g.anchorCharge = g.anchorCharge || new Map()
+      const akey = pos.x + ',' + pos.y + ',' + pos.z
+      let charge = g.anchorCharge.get(akey) || 0
+      if (held0 && held0.name === 'glowstone' && charge < 4) {
+        charge++; g.anchorCharge.set(akey, charge)
+        try { g.setBlock(pos.x, pos.y, pos.z, this.r.withStates(clicked, { respawn_anchor_charge: charge })) } catch (_) {}
+        if (this.gamemode !== 'creative') { held0.count--; if (held0.count <= 0) this.inventory.inv[d.hotbar_slot] = null; this.sendSlots([d.hotbar_slot]) }
+        g.broadcast('level_sound_event', { sound_id: 'RespawnAnchorCharge', position: { x: pos.x, y: pos.y, z: pos.z }, extra_data: -1, entity_type: '', is_baby_mob: false, is_global: false, entity_unique_id: -1n })
+        return
+      }
+      if (charge > 0) {
+        g.anchorCharge.delete(akey)
+        g.setBlock(pos.x, pos.y, pos.z, this.r.AIR)
+        g.mobs.explodeAt({ x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 }, 5, this)
+        return
+      }
+    }
     // スクリプト: ブロックを触った(playerInteractWithBlock・itemUseOn・ブロックの独自部品 onPlayerInteract)
     const S = g.scripts
     if (S) {
@@ -831,6 +851,16 @@ class Player {
       return
     }
     if (/^(water_|lava_)?bucket$/.test(held.name || '')) return this.useBucket(d)
+    // エンドクリスタル: 黒曜石/岩盤の上に置く。殴ると爆発する
+    if (held.name === 'end_crystal') {
+      if (!/^(obsidian|bedrock)$/.test(clickedName)) return
+      const ax = pos.x, ay = pos.y + 1, az = pos.z
+      if (this.r.blockName(world.getBlock(ax, ay, az)) !== 'air') return
+      if (g.mobs.crystals) for (const c of g.mobs.crystals.values()) if (Math.floor(c.pos.x) === ax && Math.floor(c.pos.z) === az && Math.abs(c.pos.y - ay) < 1.2) return
+      g.mobs.spawnCrystal({ x: ax + 0.5, y: ay, z: az + 0.5 })
+      if (this.gamemode !== 'creative') { held.count--; if (held.count <= 0) this.inventory.inv[d.hotbar_slot] = null; this.sendSlots([d.hotbar_slot]) }
+      return
+    }
     const blockHash = held.block_runtime_id || this.r.block(held.name)
     if (!blockHash || blockHash === this.r.AIR) return
     // 置く場所(草・雪など、置き換えられるブロックをクリックしたら、その場所)
@@ -1112,6 +1142,8 @@ class Player {
     // (右クリックでモブに使う: 食べ物をあげる・牛乳をしぼる・毛を刈る)
     if (d.action_type === 'interact' && this.alive && this.gamemode !== 'spectator') { const mob = this.game.mobs?.get(d.entity_runtime_id); if (mob && this.game.mobs.interact(mob, this)) this.sendInventory(); return }
     if (d.action_type !== 'attack' || !this.alive || this.gamemode === 'spectator') return
+    // エンドクリスタルを殴った → 爆発
+    { let has = false; try { has = !!this.game.mobs?.crystals?.has(BigInt(d.entity_runtime_id)) } catch (_) {} if (has) { this.game.mobs.detonateCrystal(d.entity_runtime_id, this); return } }
     // モブを殴った
     const mob = this.game.mobs?.get(d.entity_runtime_id)
     if (mob) {
@@ -1134,9 +1166,10 @@ class Player {
     this.game.scripts?.fire('after', 'entityHitEntity', { damagingEntity: this.game.scripts.mc.wrapEntity(this), hitEntity: this.game.scripts.mc.wrapEntity(target) })
     const dmg = DAMAGE[this.inventory.held()?.name] || 1
     target.damage(dmg, 'は倒された', this)
-    // ノックバック
     const len = Math.hypot(dx, dz) || 1
-    target.send('set_entity_motion', { runtime_entity_id: target.id, velocity: { x: (dx / len) * 0.4, y: 0.35, z: (dz / len) * 0.4 }, tick: 0n })
+    const sp = this.sprinting ? 1 : 0
+    const kbH = 0.5 + sp * 0.25, kbV = 0.4 + sp * 0.05
+    target.send('set_entity_motion', { runtime_entity_id: target.id, velocity: { x: (dx / len) * kbH, y: kbV, z: (dz / len) * kbH }, tick: 0n })
   }
 
   // ---- チャット・コマンド ----

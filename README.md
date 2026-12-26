@@ -3,7 +3,7 @@
 [![CI](https://github.com/onigirisub9-netizen/BDS-Bot/actions/workflows/ci.yml/badge.svg)](https://github.com/onigirisub9-netizen/BDS-Bot/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/onigirisub9-netizen/BDS-Bot)](https://github.com/onigirisub9-netizen/BDS-Bot/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-参加-5865F2?logo=discord&logoColor=white)](https://discord.gg/WBUmvwWrtU)
+[![Discord](https://img.shields.io/badge/Discord-参加-5865F2?logo=discord&logoColor=white)](https://discord.gg/jkxAbYFhUh)
 
 [English](README.en.md) | 日本語
 
@@ -68,7 +68,8 @@ Minecraft 統合版(Bedrock Edition)の **bot** と、**自作サーバー** の
 | ファイル | 対象 | 入れ方 |
 |---|---|---|
 | `bds-bot.apk` | Android 8 以降 | 開いて入れる(「提供元不明のアプリ」を許可) |
-| `bds-bot.ipa` | iPhone・iPad(iOS 14 以降)・Apple シリコンの Mac | 署名なし。ESign・Sideloadly などで署名して入れる |
+| `bds-bot.ipa` | iPhone・iPad(iOS 14 以降) | 署名なし。ESign・Sideloadly などで署名して入れる(Mac には入りません。Mac は下の `BDS-Bot.command`) |
+| (ソース) | Mac | クローンして `BDS-Bot.command` をダブルクリック(下の「Mac で動かす」) |
 | `bds-bot-windows.zip` | Windows 10/11 x64 | 展開して `BDS-Bot.exe` |
 | `bds-bot-linux-x64.tar.gz`・`bds-bot-linux-arm64.tar.gz` | Linux | 展開して `./start.sh` |
 | `bds-bot-termux.tar.gz` | Android の Termux | [README-termux.md](README-termux.md) |
@@ -93,6 +94,17 @@ node mcserver                   # 自作サーバー
 npm test                        # 試験
 ```
 
+### Mac で動かす
+iPhone/iPad 用の `.ipa` は Mac には入りません(署名なし＋iOS 専用のため、「整合性を検証できません」で止まります)。Mac はパソコンなので、上のソースをそのまま動かすのが確実です。かんたんにするため `BDS-Bot.command` を同梱しています:
+
+```sh
+brew install node git   # まだ入れていなければ
+git clone https://github.com/onigirisub9-netizen/BDS-Bot.git
+cd BDS-Bot
+```
+
+あとは Finder で `BDS-Bot.command` を**ダブルクリック**するだけ(初回だけ依存を入れて、ブラウザで http://127.0.0.1:8080 を自動で開きます)。止めるときは開いたターミナルで `Control+C`。
+
 - 設定の例: `bot.conf.example`
 - 中の作り: [ARCHITECTURE.md](ARCHITECTURE.md)
 - 自作サーバーとプラグインの書き方: [mcserver/README.md](mcserver/README.md)
@@ -102,8 +114,9 @@ npm test                        # 試験
 - バグ・提案: [Issues](https://github.com/onigirisub9-netizen/BDS-Bot/issues)
 - 直したコード: Pull Request([CONTRIBUTING.md](CONTRIBUTING.md))
 - セキュリティの問題: [SECURITY.md](SECURITY.md)
-- Discord: https://discord.gg/WBUmvwWrtU
-- 作者: sifkgkgk
+- Discord: https://discord.gg/jkxAbYFhUh
+- YouTube: https://youtube.com/@bzmwy_233
+- 作者: bzmwy_233
 
 ## 注意
 - Minecraft・Mojang・Microsoft とは関係のない、非公式のツールです。

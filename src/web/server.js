@@ -859,6 +859,10 @@ server.listen(WEB_PORT, WEB_HOST, () => {
   if (process.env.OPEN_BROWSER === '1' && process.platform === 'linux' && (process.env.DISPLAY || process.env.WAYLAND_DISPLAY)) {
     require('child_process').spawn('xdg-open', [`http://127.0.0.1:${WEB_PORT}/`], { stdio: 'ignore', detached: true }).on('error', () => {}).unref()
   }
+  // Mac 版(BDS-Bot.command)は open でブラウザを開く
+  if (process.env.OPEN_BROWSER === '1' && process.platform === 'darwin') {
+    require('child_process').spawn('open', [`http://127.0.0.1:${WEB_PORT}/`], { stdio: 'ignore', detached: true }).on('error', () => {}).unref()
+  }
   // 前に動いていた bot を起動し直す
   const wanted = wantedNames()
   const running = runningPids()

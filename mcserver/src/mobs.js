@@ -128,6 +128,7 @@ class MobManager {
   // 入ってきた人に、今いるモブを全部見せる
   showAll(player) {
     for (const m of this.mobs.values()) player.send('add_entity', m.addPacket())
+    this.showCrystals(player)
   }
 
   // ---- ブロックの調べ ----
@@ -339,6 +340,30 @@ class MobManager {
     this.remove(m)
   }
 
+  // ---- エンドクリスタル(置く・殴ると爆発・爆発で連鎖) ----
+  crystalPacket(c) {
+    return { unique_id: c.id, runtime_id: c.id, entity_type: 'minecraft:ender_crystal', position: { ...c.pos }, velocity: { x: 0, y: 0, z: 0 }, pitch: 0, yaw: 0, head_yaw: 0, body_yaw: 0, attributes: [], metadata: [{ key: 'flags', type: 'long', legacy_type: 7, value: { has_collision: true, affected_by_gravity: false, fire_immune: true } }], properties: { ints: [], floats: [] }, links: [], passenger_of_block: null }
+  }
+  spawnCrystal(pos) {
+    this.crystals = this.crystals || new Map()
+    const c = { id: this.game.entityId(), pos: { x: pos.x, y: pos.y, z: pos.z } }
+    this.crystals.set(c.id, c)
+    this.game.broadcast('add_entity', this.crystalPacket(c))
+    return c
+  }
+  detonateCrystal(id, by) {
+    if (!this.crystals) return
+    let c; try { c = this.crystals.get(BigInt(id)) } catch (_) { return }
+    if (!c) return
+    this.crystals.delete(c.id)
+    this.game.broadcast('remove_entity', { entity_id_self: c.id })
+    this.explodeAt({ ...c.pos }, 6, by)
+  }
+  showCrystals(player) {
+    if (!this.crystals) return
+    for (const c of this.crystals.values()) player.send('add_entity', this.crystalPacket(c))
+  }
+
   // 爆発(Java: 強さ×2 マスまで。ダメージ = ((1-距離/(強さ×2))² + (1-距離/(強さ×2))) / 2 × 7 × 強さ×2 + 1)
   //  (ブロックは壊さない。人のワールドを壊さないため。プラグインの mobExplode で壊すこともできる)
   explodeAt(pos, power, by) {
@@ -356,6 +381,11 @@ class MobManager {
     }
     for (const p of this.players()) hitOne(p, true)
     for (const e of [...this.mobs.values()]) if (e.alive && !e.deadAt) hitOne(e, false)
+    // 近くのエンドクリスタルを連鎖で爆発させる(クリスタル PvP のコンボ)
+    if (this.crystals) for (const c of [...this.crystals.values()]) {
+      const d = Math.hypot(c.pos.x - pos.x, c.pos.y - pos.y, c.pos.z - pos.z)
+      if (d < r && this.crystals.has(c.id)) { this.crystals.delete(c.id); this.game.broadcast('remove_entity', { entity_id_self: c.id }); setTimeout(() => this.explodeAt({ ...c.pos }, 6, by), 0) }
+    }
   }
 
   // プレイヤーなどに殴られた

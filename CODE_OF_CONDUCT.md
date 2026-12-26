@@ -6,5 +6,5 @@ This project follows the Contributor Covenant 2.1.
 - だれにでも、ていねいに接してください。/ Be respectful to everyone.
 - 人をばかにする・おどす・個人の情報を出す、はしないでください。/ No harassment, threats or doxxing.
 
-困ったことがあれば Discord(https://discord.gg/WBUmvwWrtU)で作者 sifkgkgk に知らせてください。
-Report problems to the maintainer (sifkgkgk) on Discord.
+困ったことがあれば Discord(https://discord.gg/jkxAbYFhUh)で作者 bzmwy_233 に知らせてください。
+Report problems to the maintainer (bzmwy_233) on Discord.

@@ -1,6 +1,6 @@
 # src/web/aegis — 由来とライセンス
 
-このフォルダの `core.js`・`stream.js`・`archive.js` は、作者(sifkgkgk)自作のオフライン
+このフォルダの `core.js`・`stream.js`・`archive.js` は、作者(bzmwy_233)自作のオフライン
 ファイル保護ツール「玄盾(AegisGuard)」の処理エンジンです。bds-bot 本体と同じ MIT で出します。
 暗号(AES-256-GCM / PBKDF2-SHA256)・可逆のコード包装・ZIP 保護・Android R8 設定・
 漢字アーカイブの計算は、すべてこの端末の中だけで動きます。
