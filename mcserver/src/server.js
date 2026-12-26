@@ -45,12 +45,20 @@ class Game extends EventEmitter {
 
   // ---- 版のちがう Minecraft ----
   versionList() {
-    const { VERSIONS } = require('./registry')
+    const { VERSIONS, SERVE_FLOOR } = require('./registry')
     const want = String(this.config.version || 'auto')
     if (want !== 'auto' && want !== 'latest') return [this.registry.version]
-    // (本体の版より新しい版は使わない)
     const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0 }
-    return VERSIONS.filter(v => cmp(v, this.registry.version) <= 0)
+    // bedrock-protocol が話せる版(プロトコル番号がある版。1.26.70 は protocol-ext が足す)のうち、
+    //  下限(SERVE_FLOOR=1.20.0)〜本体の版まで。登録データが無い版は本体の表で最善努力で入れる(registryFor)
+    const bpVersions = require('bedrock-protocol/src/options').Versions
+    const floor = this.config.minVersion || SERVE_FLOOR
+    const list = Object.keys(bpVersions)
+      .filter(v => /^\d+\.\d+\.\d+$/.test(v) && bpVersions[v] != null)
+      .filter(v => cmp(v, floor) >= 0 && cmp(v, this.registry.version) <= 0)
+    // 登録データのある版と本体の版は必ず入れる
+    for (const v of [this.registry.version, ...VERSIONS]) if (cmp(v, this.registry.version) <= 0 && !list.includes(v)) list.push(v)
+    return [...new Set(list)].sort(cmp)
   }
 
   // その版の表(本体の版なら本体の表)
@@ -58,7 +66,14 @@ class Game extends EventEmitter {
     if (!version || version === this.registry.version) return this.registry
     this.otherRegistries = this.otherRegistries || new Map()
     if (!this.otherRegistries.has(version)) {
-      const { Registry } = require('./registry')
+      const { Registry, VERSIONS } = require('./registry')
+      if (!VERSIONS.includes(version)) {
+        // その版の登録データ(アイテム表など)が無い: 本体の表をそのまま使う(地形はブロックのハッシュで出る。
+        //  アイテムの番号は本体の版のまま=最善努力)。人ごとの通信の形は bedrock-protocol が版に合わせる
+        this.log('🔀 ' + version + ' の Minecraft: 登録データが無いので本体(' + this.registry.version + ')の表で最善努力で入れます(地形は出ます)')
+        this.otherRegistries.set(version, this.registry)
+        return this.registry
+      }
       const r = new Registry(version, { second: true })
       try { if (this.addons && this.config.addons !== false) this.addons.apply(r) } catch (e) { this.log('⚠️ ' + version + ' 用のアドオンの表: ' + e.message) }
       const { VersionBridge } = require('./version-bridge')
@@ -145,7 +160,12 @@ class Game extends EventEmitter {
       const beacon = process.env.MCSERVER_LAN_BEACON === '1' || !(await udpPortFree(7551))
       require('./nether-lan').patchNethernet()
       // (古い版の Minecraft の一覧にも出すための、別の番号の知らせ)
-      const extraAds = this.versionList().filter(v => v !== this.registry.version).map(v => ({
+      // (「フレンド」タブの知らせは版ごとに1つ出すので、全部だと多すぎる。データのある版+下限の数個だけ出す。
+      //  「サーバー」タブ(IP:ポート)で入る分には、この知らせは要らない)
+      const { VERSIONS: DATA_VERS, SERVE_FLOOR: FLOOR } = require('./registry')
+      const adVers = [...new Set([...this.versionList().filter(v => DATA_VERS.includes(v)), FLOOR])]
+        .filter(v => v !== this.registry.version && this.versionList().includes(v))
+      const extraAds = adVers.map(v => ({
         networkId: BigInt.asUintN(64, BigInt(Math.floor(Math.random() * 2 ** 52)) * 4096n + BigInt(Math.floor(Math.random() * 4096))),
         ad: buf => {
           const { NethernetServerAdvertisement: A } = require('bedrock-protocol/src/nethernet/advertisement')

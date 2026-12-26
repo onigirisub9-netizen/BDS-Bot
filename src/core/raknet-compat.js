@@ -130,6 +130,19 @@ const nativeRaknet = findNativeRaknet()
 
 // 使えなければ、raknet-native は空のモジュールに差し替える
 // (bedrock-protocol の createClient が起動時に require するため)
+// 1つの壊れた/読めないパケット(圧縮の方式ちがい・古い版の形・壊れたデータ)で、
+// サーバー全体(= みんなの接続)が落ちないようにする。そのつながりだけ切って、ほかの人は続ける。
+try {
+  const { Connection } = require('bedrock-protocol/src/connection')
+  const handle = Connection.prototype.handle
+  Connection.prototype.handle = function (buffer) {
+    try { return handle.call(this, buffer) } catch (e) {
+      try { if (this.listenerCount && this.listenerCount('error')) this.emit('error', e) } catch (_) {}
+      try { (this.close || this.disconnect || this.disconnectSelf)?.call(this, 'bad packet') } catch (_) {}
+    }
+  }
+} catch (_) {}
+
 const originalLoad = Module._load
 Module._load = function (request, ...args) {
   if (request === 'raknet-native' && !nativeRaknet) return {}

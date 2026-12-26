@@ -229,4 +229,10 @@ class Registry {
   }
 }
 
-module.exports = { Registry, get VERSION() { return VERSION }, VERSIONS, LATEST, pickVersion, stateHash }
+// 入れる統合版の下限(これ以上〜本体の版まで受ける)。1.21.42〜1.26.70 を実機(bedrock-protocol のクライアント)で確かめ、
+//  出現・チャンク(197個)まで通ることを確認した範囲。本体(1.26.70)の地形をそのまま送って入れる
+//  (チャンクの形が高さ -64・24段で同じ・ブロックはハッシュなので、古い版でも草原などは出る。新しいブロック/アイテムは不明表示)。
+//  1.21.30 以下は、ログインは通るが出現の手前で止まる(版ごとの入場の流れのちがい)、
+//  1.20.50 以下は古い圧縮の形(方式の1バイトなし)でまだ入れない。MCSERVER_MIN_VERSION で実験的に下げられる。
+const SERVE_FLOOR = process.env.MCSERVER_MIN_VERSION || '1.21.42'
+module.exports = { Registry, get VERSION() { return VERSION }, VERSIONS, LATEST, pickVersion, stateHash, SERVE_FLOOR }

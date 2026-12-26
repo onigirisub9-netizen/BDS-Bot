@@ -14,6 +14,7 @@ const DEFAULTS = {
   gamemode: 'survival', // survival / creative / adventure
   difficulty: 'normal', // peaceful / easy / normal / hard
   version: 'auto', // 統合版の版: auto(1.26.60〜1.26.70 のどれでも入れる。人ごとにその版の形で話す)/ 1.26.70 だけ / 1.26.60 だけ(1.26.60〜1.26.66)
+  minVersion: '', // 入れる統合版の下限(空 = 既定の 1.21.42。auto のときだけ効く。例 '1.21.50')
   worldType: 'normal', // normal / flat
   seed: null,
   viewDistance: 8, // チャンク
@@ -42,7 +43,7 @@ const DEFAULTS = {
 function checkConfig(c) {
   if (!c || typeof c !== 'object' || Array.isArray(c)) return '設定がオブジェクトでない'
   if ('kind' in c && !['mcserver', 'nukkit', 'nukkit-mot', 'pmmp'].includes(c.kind)) return 'kind がおかしい'
-  const types = { java: 'boolean', javaPort: 'number', javaOnlineMode: 'boolean', plugins: 'boolean', name: 'string', world: 'string', port: 'number', raknet: 'boolean', lan: 'boolean', maxPlayers: 'number', gamemode: 'string', difficulty: 'string', version: 'string', worldType: 'string', viewDistance: 'number', onlineMode: 'boolean', offlineOps: 'boolean', pvp: 'boolean', mobs: 'boolean', keepInventory: 'boolean', correctPlayerMovement: 'boolean', playerMovementScoreThreshold: 'number', playerMovementDistanceThreshold: 'number', playerMovementDurationThresholdMs: 'number', daylightCycle: 'boolean', motd: 'string', autoBackup: 'boolean', backupKeep: 'number', autoRestart: 'boolean' }
+  const types = { java: 'boolean', javaPort: 'number', javaOnlineMode: 'boolean', plugins: 'boolean', name: 'string', world: 'string', port: 'number', raknet: 'boolean', lan: 'boolean', maxPlayers: 'number', gamemode: 'string', difficulty: 'string', version: 'string', minVersion: 'string', worldType: 'string', viewDistance: 'number', onlineMode: 'boolean', offlineOps: 'boolean', pvp: 'boolean', mobs: 'boolean', keepInventory: 'boolean', correctPlayerMovement: 'boolean', playerMovementScoreThreshold: 'number', playerMovementDistanceThreshold: 'number', playerMovementDurationThresholdMs: 'number', daylightCycle: 'boolean', motd: 'string', autoBackup: 'boolean', backupKeep: 'number', autoRestart: 'boolean' }
   for (const [k, t] of Object.entries(types)) if (k in c && typeof c[k] !== t) return k + ' の型がおかしい'
   if ('seed' in c && c.seed !== null && !Number.isInteger(c.seed)) return 'seed の型がおかしい'
   const range = { port: [1024, 65535], javaPort: [1024, 65535], maxPlayers: [1, 100], viewDistance: [2, 16], backupKeep: [1, 30] }
