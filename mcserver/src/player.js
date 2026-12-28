@@ -1035,6 +1035,11 @@ class Player {
   }
 
   // 開いているチェストの画面を閉じる(server: サーバーから閉じる = 相手の画面も閉じさせる)
+  syncOpenChest() {
+    if (!this.inventory.chest) return
+    this.send('inventory_content', { window_id: 'first', input: this.inventory.chest.map(wire), container: { container_id: 'anvil_input' }, storage_item: { ...EMPTY } })
+  }
+
   closeChest(server) {
     const inv = this.inventory
     if (!inv.chest) return
@@ -1113,9 +1118,7 @@ class Player {
     if (key && responses.some(r => r.containers?.some(c => /^(container|barrel|shulker)$/.test(c.slot_type?.container_id)))) {
       const [cx, , cz] = key.split(',').map(Number)
       this.game.world.chunk(cx >> 4, cz >> 4).dirty = true
-      for (const other of this.game.chestViewers(key)) {
-        if (other !== this) other.send('inventory_content', { window_id: 'first', input: this.inventory.chest.map(wire), container: { container_id: 'anvil_input' }, storage_item: { ...EMPTY } })
-      }
+      this.game.syncChestViewers(key, this)
     }
     this.broadcastHeld()
   }

@@ -453,6 +453,11 @@ class Game extends EventEmitter {
     return [...this.players.values()].filter(p => p.inventory.chestKey === key)
   }
 
+  // チェストの中身が変わったとき、開いている人みんなの画面を更新する(統合版も Java 版も)
+  syncChestViewers(key, except = null) {
+    for (const v of this.chestViewers(key)) if (v !== except) v.syncOpenChest()
+  }
+
   // ---- ブロック ----
   setBlock(x, y, z, hash, except = null) {
     // チェストなどを別のブロックに変えたら、開いている人の画面を閉じて、中身の記録も消す

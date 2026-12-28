@@ -85,6 +85,7 @@
         <option value="lan" data-i18n="mode.lan">LAN のワールド</option>
         <option value="bds" data-i18n="mode.bds">BDS サーバー</option>
         <option value="remote" data-i18n="mode.remote">ほかのサーバー(アカウントあり)</option>
+        <option value="java" data-i18n="mode.java">☕ Java版サーバーに直接(Paper/Spigot)</option>
         <option value="friend" data-i18n="mode.friend">フレンドのワールド</option>
         <option value="realm" data-i18n="mode.realm">Realms(招待コード)</option>
       </select>
@@ -103,6 +104,12 @@
       <datalist id="publicServers">
       </datalist>
       <input id="newPort" data-i18n-ph="portPh" placeholder="ポート" value="19132" inputmode="numeric" style="flex:0 1 90px">
+    </div>
+    <div class="row" id="newJavaRow" style="margin-top:8px" hidden>
+      <input id="newJavaHost" placeholder="Java のアドレス(例: play.example.com・127.0.0.1)" autocomplete="off">
+      <input id="newJavaPort" placeholder="ポート" value="25565" inputmode="numeric" style="flex:0 1 90px">
+      <input id="newJavaVersion" placeholder="版(空=自動・例 1.20.4)" autocomplete="off" style="flex:0 1 150px">
+      <select id="newJavaAuth"><option value="offline">アカウント無し(offline)</option><option value="microsoft">Microsoft アカウント</option></select>
     </div>
     <p class="note" id="newModeHelp"></p>
     <div class="error" id="addError"></div>
@@ -227,7 +234,7 @@ function render(state) {
   }
   $('bots').innerHTML = state.bots.map(b => {
     const name = esc(b.name)
-    const where = b.server ? `${modeName(b.server)}(${esc(b.host)})` : b.mode === 'realm' ? `Realms(${esc(b.realm)})` : b.mode === 'remote' ? `${esc(b.host)}:${esc(b.port)}` : b.mode === 'friend' ? `${t('friendWorld')}${b.friend ? `(${esc(b.friend)})` : ''}` : modeName(b.mode)
+    const where = b.server ? `${modeName(b.server)}(${esc(b.host)})` : b.mode === 'realm' ? `Realms(${esc(b.realm)})` : b.mode === 'remote' || b.mode === 'java' ? `${b.mode === 'java' ? '☕ ' : ''}${esc(b.host)}:${esc(b.port)}` : b.mode === 'friend' ? `${t('friendWorld')}${b.friend ? `(${esc(b.friend)})` : ''}` : modeName(b.mode)
     const d = drafts.get(b.name) || { mode: b.server || b.mode, host: b.host || '', port: b.port || 19132, friend: b.friend || '', realm: b.realm || '' }
     // 押したばかりの起動・停止は、画面に反映されるまで「起動しています…」などを出す(押したのが戻ったように見えないように)
     const p = pending.get(b.name)
@@ -687,7 +694,10 @@ function showNewMode() {
   $('newRealmRow').hidden = $('newMode').value !== 'realm'
   // (まとめて追加は BDS だけ。ほかはアカウントが1人に1つ要る)
   $('newCount').hidden = $('newMode').value !== 'bds'
-  $('newModeHelp').textContent = t('modeHelp.' + $('newMode').value)
+  $('newJavaRow').hidden = $('newMode').value !== 'java'
+  $('newModeHelp').textContent = $('newMode').value === 'java'
+    ? 'Java 版(Paper/Spigot/Vanilla)に直接入ります。アカウント無し(offline)はサーバーが online-mode=false のときだけ。最新版すぎると入れないことがあります(サーバーに ViaBackwards があれば版を指定して入れます)。'
+    : t('modeHelp.' + $('newMode').value)
 }
 $('newMode').addEventListener('change', showNewMode)
 
@@ -701,7 +711,10 @@ document.addEventListener('toggle', e => {
 
 $('add').addEventListener('click', async () => {
   $('addError').textContent = ''
-  const result = await api('POST', '/api/bots', { name: $('newName').value.trim(), mode: $('newMode').value, host: $('newHost').value.trim(), port: $('newPort').value, friend: $('newFriend').value.trim(), realm: $('newRealm').value.trim(), count: $('newMode').value === 'bds' ? Number($('newCount').value) || 1 : 1 })
+  const isJava = $('newMode').value === 'java'
+  const result = await api('POST', '/api/bots', isJava
+    ? { name: $('newName').value.trim(), mode: 'java', host: $('newJavaHost').value.trim(), port: $('newJavaPort').value, version: $('newJavaVersion').value.trim(), auth: $('newJavaAuth').value }
+    : { name: $('newName').value.trim(), mode: $('newMode').value, host: $('newHost').value.trim(), port: $('newPort').value, friend: $('newFriend').value.trim(), realm: $('newRealm').value.trim(), count: $('newMode').value === 'bds' ? Number($('newCount').value) || 1 : 1 })
   if (result.error) { $('addError').textContent = errorText(result); return }
   $('newName').value = ''
   refresh()

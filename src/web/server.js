@@ -115,6 +115,8 @@ function startBot(bot) {
   const lan = bot.mode === 'lan'
   // remote: ほかのサーバー(Geyser を入れた Java 版の Paper など)に、Microsoft アカウントで入る
   const remote = bot.mode === 'remote'
+  // java: Java版サーバー(Paper など)に mineflayer で入る(java-main.js)
+  const java = bot.mode === 'java'
   const friend = bot.mode === 'friend'
   const realm = bot.mode === 'realm'
   const env = {
@@ -122,7 +124,7 @@ function startBot(bot) {
     ...conf,
     BOT_NAME: bot.name,
     TRANSPORT: lan ? 'nethernet' : friend ? 'friend' : 'raknet',
-    AUTH: lan || remote || friend || realm ? 'microsoft' : 'offline',
+    AUTH: java ? (bot.auth === 'microsoft' ? 'microsoft' : 'offline') : (lan || remote || friend || realm ? 'microsoft' : 'offline'),
     REALM_INVITE: realm ? bot.realm || '' : '',
     FRIEND: friend ? bot.friend || '' : '',
     FRIEND_KEY: friend ? bot.friendKey || '' : '',
@@ -131,6 +133,7 @@ function startBot(bot) {
     BEHAVIOR: bot.behavior || 'stay',
     FRIEND_AUTO_ACCEPT: bot.autoAccept === false ? '0' : '1',
     ...(remote && { HOST: bot.host, PORT: String(bot.port || 19132), MC_VERSION: bot.version || conf.MC_VERSION || '' }),
+    ...(java && { HOST: bot.host, PORT: String(bot.port || 25565), MC_VERSION: bot.version || '' }),
     OWNER: conf.OWNER ?? require('../core/owners').defaultOwners(),
     IGNORE: conf.IGNORE ?? require('../core/owners').defaultOwners()
   }
@@ -143,7 +146,7 @@ function startBot(bot) {
   const where = lan ? L('where.lan') : realm ? `Realms(${bot.realm})` : remote ? `${bot.host}:${bot.port || 19132}` : friend ? `${L('where.friend')}${bot.friend ? `(${bot.friend})` : ''}` : L('where.bds')
   // 「===== ▶」は起動の目印(botStatus が、ここから後ろを今の起動のログとして読む)
   fs.writeSync(out, `\n===== ▶ ${new Date().toLocaleString()} ${L('startedFromPanel')}(${where}) =====\n`)
-  const script = path.join(require('../paths').ROOT, 'bot.js')
+  const script = path.join(require('../paths').ROOT, java ? 'java-main.js' : 'bot.js')
   let proc
   if (USE_WORKERS) {
     fs.closeSync(out)
@@ -411,6 +414,14 @@ function parseDest(body) {
     const code = String(body.realm || '').trim().replace(/^https?:\/\/(www\.)?realms\.gg\//i, '').replace(/[/?#].*$/, '')
     if (!/^[A-Za-z0-9_-]{4,64}$/.test(code)) return { error: 'Realms の招待リンクかコードを入れてください(例: https://realms.gg/AbCdEf12)', code: 'badRealm' }
     return { mode: 'realm', realm: code }
+  }
+  // java: Java版サーバー。host/port(既定25565)/version/auth(offline|microsoft)
+  if (body.mode === 'java') {
+    const host = String(body.host || '').trim()
+    const port = Number(body.port || 25565)
+    if (!/^[A-Za-z0-9.-]{1,253}$/.test(host)) return { error: 'サーバーのアドレスを入れてください(例: play.example.com や 192.168.0.20)', code: 'badHost' }
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return { error: 'ポートは 1〜65535(Java はふつう 25565)', code: 'badPort' }
+    return { mode: 'java', host, port, version: String(body.version || '').trim().slice(0, 16), auth: body.auth === 'microsoft' ? 'microsoft' : 'offline' }
   }
   if (body.mode !== 'remote') return { mode: 'lan' }
   const host = String(body.host || '').trim()

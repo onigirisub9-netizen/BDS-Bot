@@ -73,7 +73,7 @@ class JavaPlayer {
   orient(hash, d, at) { return Player.prototype.orient.call(this, hash, d, at) }
   breakBlock(pos) { return Player.prototype.breakBlock.call(this, pos) }
   chestItem(x) { return Player.prototype.chestItem.call(this, x) }
-  closeChest() { this.inventory.chest = null; this.inventory.chestKey = null }
+  closeChest() { this.inventory.chest = null; this.inventory.chestKey = null; this.win = null }
   snapshot() { return Player.prototype.snapshot.call(this) }
   save() { return Player.prototype.save.call(this) }
   onUseEntity(d) { return Player.prototype.onUseEntity.call(this, d) }
@@ -362,6 +362,46 @@ class JavaPlayer {
   sendSlots(slots) {
     for (const i of new Set(slots)) this.write('set_slot', { windowId: 0, stateId: ++this.stateId, slot: this.javaSlotOf(i), item: this.m.javaSlot(this.inventory.inv[i]) })
   }
+  // ---- チェスト・樽の画面(Java の人。中身はワールドのブロックと同じ配列。統合版の人と同期する) ----
+  boxOfWin(slot) {
+    if (!this.win || !this.inventory.chest) return null
+    const n = this.win.chestLen
+    if (slot >= 0 && slot < n) return [this.inventory.chest, slot]
+    const rel = slot - n
+    if (rel >= 0 && rel < 27) return [this.inventory.inv, rel + 9]
+    if (rel >= 27 && rel < 36) return [this.inventory.inv, rel - 27]
+    return null
+  }
+  sendWindowItems() {
+    if (!this.win || !this.inventory.chest) return
+    const items = new Array(this.win.chestLen + 36).fill(null).map((_, s) => { const b = this.boxOfWin(s); return this.m.javaSlot(b ? b[0][b[1]] : null) })
+    this.write('window_items', { windowId: this.win.id, stateId: ++this.stateId, items, carriedItem: this.m.javaSlot(this.cursor) })
+  }
+  openChestWindow(pos) {
+    const g = this.game
+    let be = g.world.blockEntity(pos.x, pos.y, pos.z)
+    if (!be) { be = { type: 'chest', items: new Array(27).fill(null) }; g.world.setBlockEntity(pos.x, pos.y, pos.z, be) }
+    for (let i = 0; i < be.items.length; i++) be.items[i] = this.chestItem(be.items[i])
+    this.closeChest()
+    this.inventory.chest = be.items
+    this.inventory.chestKey = pos.x + ',' + pos.y + ',' + pos.z
+    g.world.chunk(pos.x >> 4, pos.z >> 4).dirty = true
+    const id = this.winId = ((this.winId || 0) % 99) + 1
+    this.win = { id, key: this.inventory.chestKey, chestLen: be.items.length }
+    this.write('open_window', { windowId: id, inventoryType: 2, windowTitle: { type: 'string', value: 'チェスト' } })
+    this.sendWindowItems()
+  }
+  chestAdd(item) {
+    const arr = this.inventory.chest
+    if (!arr) return item.count
+    const max = this.r.maxStack(item.name)
+    const same = (a, b) => a && b && a.name === b.name && (a.metadata || 0) === (b.metadata || 0)
+    let left = item.count
+    for (let i = 0; i < arr.length && left > 0; i++) { const c = arr[i]; if (c && same(c, item) && c.count < max) { const n = Math.min(max - c.count, left); c.count += n; left -= n } }
+    for (let i = 0; i < arr.length && left > 0; i++) { if (!arr[i]) { const n = Math.min(max, left); arr[i] = { ...item, count: n }; left -= n } }
+    return left
+  }
+  syncOpenChest() { if (this.win && this.inventory.chest) this.sendWindowItems() }
   itemFrom(slot) {
     const name = this.m.bedrockItemName(slot)
     if (!name) return null
@@ -483,6 +523,11 @@ class JavaPlayer {
       Player.prototype.useBlock.call(this, pos, clicked, clickedName)
       return done()
     }
+    // チェスト・樽を右クリックで開ける(しゃがんでいないとき)
+    if (!p.sneaking && this.gamemode !== 'spectator' && this.gamemode !== 'adventure' && /^(chest|trapped_chest|barrel)$/.test(clickedName)) {
+      this.openChestWindow(pos)
+      return done()
+    }
     const slot = p.hand === 'off_hand' ? null : this.inventory.selected
     const held = slot === null ? this.inventory.offhand[0] : this.inventory.inv[slot]
     if (!held || this.gamemode === 'adventure' || this.gamemode === 'spectator') return done()
@@ -529,11 +574,13 @@ class JavaPlayer {
 
   // サバイバルの持ち物の画面: サーバーで同じ動きをして、結果をそのまま送り返す
   onWindowClick(p) {
-    if (p.windowId !== 0 || !this.alive) return this.sendInventory()
+    const inChest = !!(this.win && p.windowId === this.win.id)
+    if (!this.alive || (p.windowId !== 0 && !inChest)) return inChest ? this.sendWindowItems() : this.sendInventory()
     const max = it => this.r.maxStack(it.name)
     const same = (a, b) => a && b && a.name === b.name && (a.metadata || 0) === (b.metadata || 0)
+    const fits = (s, it) => inChest ? true : this.fitsSlot(s, it)
     const slot = p.slot
-    const b = this.boxOf(slot)
+    const b = inChest ? this.boxOfWin(slot) : this.boxOf(slot)
     if (p.mode === 0) {
       if (slot === -999) { // 画面の外に捨てる
         if (this.cursor) {
@@ -549,16 +596,22 @@ class JavaPlayer {
             const n = Math.min(max(cur) - cur.count, this.cursor.count)
             cur.count += n; this.cursor.count -= n
             if (this.cursor.count <= 0) this.cursor = null
-          } else if (this.fitsSlot(slot, this.cursor)) {
+          } else if (fits(slot, this.cursor)) {
             b[0][b[1]] = this.cursor; this.cursor = cur
           }
         } else if (p.mouseButton === 1) {
-          if (!this.cursor && cur) { const half = Math.ceil(cur.count / 2); this.cursor = { ...cur, count: half }; cur.count -= half; if (cur.count <= 0) b[0][b[1]] = null } else if (this.cursor && (!cur || (same(this.cursor, cur) && cur.count < max(cur))) && this.fitsSlot(slot, this.cursor)) {
+          if (!this.cursor && cur) { const half = Math.ceil(cur.count / 2); this.cursor = { ...cur, count: half }; cur.count -= half; if (cur.count <= 0) b[0][b[1]] = null } else if (this.cursor && (!cur || (same(this.cursor, cur) && cur.count < max(cur))) && fits(slot, this.cursor)) {
             if (cur) cur.count++; else b[0][b[1]] = { ...this.cursor, count: 1 }
             this.cursor.count--
             if (this.cursor.count <= 0) this.cursor = null
           }
         }
+      }
+    } else if (p.mode === 1 && b && inChest) { // シフト: チェスト <-> 持ち物
+      const cur = b[0][b[1]]
+      if (cur) {
+        cur.count = slot < this.win.chestLen ? this.inventory.add(cur) : this.chestAdd(cur)
+        if (cur.count <= 0) b[0][b[1]] = null
       }
     } else if (p.mode === 1 && b && b[0] === this.inventory.inv) { // シフト: ホットバー <-> 中
       const cur = b[0][b[1]]
@@ -576,7 +629,7 @@ class JavaPlayer {
     } else if (p.mode === 2 && b && p.mouseButton >= 0 && p.mouseButton <= 8) { // 数字キーでホットバーと入れかえ
       const hb = p.mouseButton
       const t = this.inventory.inv[hb]
-      if (this.fitsSlot(slot, t)) {
+      if (fits(slot, t)) {
         this.inventory.inv[hb] = b[0][b[1]]
         b[0][b[1]] = t
       }
@@ -590,7 +643,8 @@ class JavaPlayer {
       }
     }
     // (つまむ・ドラッグなどほかの操作は、まだ扱わない: 送り直して元に戻す)
-    this.sendInventory()
+    if (inChest) { this.sendWindowItems(); this.game.syncChestViewers(this.win.key, this) }
+    else this.sendInventory()
     Player.prototype.broadcastHeld.call(this)
   }
 
@@ -607,6 +661,7 @@ class JavaPlayer {
       this.cursor = null
       this.sendInventory()
     }
+    this.closeChest()
   }
 
   // ---- 動かす・傷・死ぬ ----
